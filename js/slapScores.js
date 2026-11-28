@@ -8,7 +8,8 @@
 // 線上排行榜：把 Firebase Realtime Database 的網址貼在 DB_URL；留空 = 只存在這台電腦
 export const ONLINE = { DB_URL: "" };
 
-export const STAGE_TEXT = ["", "正常", "臉腫起來了", "被打到好開心"];
+export const STAGE_TEXT = ["", "正常", "臉腫起來了", "被打到好開心", "完全不會累"];
+export const MODE_TEXT = { camera: "鏡頭", click: "滑鼠" };     // 遊玩模式：鏡頭揮手／滑鼠點擊
 
 const STORE_KEY = "frogSlap3d.scores.v1";      // 跟 whack-slap 分開存，兩個遊戲的成績不會混在一起
 let memoryScores = [];                          // 瀏覽器不讓存檔時的備用
@@ -34,7 +35,8 @@ function normalize(r) {
     score,
     hits: Number(r.hits) || 0,
     maxCombo: Number(r.maxCombo) || 0,
-    stage: stage >= 1 && stage <= 3 ? stage : 1,   // 這一場青蛙到達第幾階段（舊紀錄沒有就算 1）
+    stage: stage >= 1 && stage <= 4 ? stage : 1,   // 這一場青蛙到達第幾階段（舊紀錄沒有就算 1）
+    mode: r.mode === "click" ? "click" : "camera",  // 遊玩模式（舊紀錄沒有就算鏡頭）
     t: Number.isFinite(t) ? t : 0,
     synced: r.synced
   };
@@ -77,7 +79,7 @@ async function fetchTimeout(url, opts = {}, ms = 7000) {
 
 // 上傳一筆成績（用 id 當資料庫的 key，重複上傳也不會變兩筆）
 async function pushRecord(rec) {
-  const body = JSON.stringify({ name: rec.name, score: rec.score, hits: rec.hits, maxCombo: rec.maxCombo, stage: rec.stage, t: rec.t });
+  const body = JSON.stringify({ name: rec.name, score: rec.score, hits: rec.hits, maxCombo: rec.maxCombo, stage: rec.stage, mode: rec.mode, t: rec.t });
   const r = await fetchTimeout(`${dbBase()}/scores/${encodeURIComponent(rec.id)}.json`, { method: "PUT", body });
   return r.ok || [400, 401, 403].includes(r.status);
 }
@@ -127,9 +129,9 @@ export function exportCSV(list) {
   const rows = sortScores(list);
   if (!rows.length) return false;
   const esc = v => `"${String(v).replace(/"/g, '""')}"`;
-  const lines = ["名次,名字,分數,打中次數,最高連擊,到達階段,時間"];   // 分數不加逗號，Excel 才能排序
+  const lines = ["名次,名字,模式,分數,打中次數,最高連擊,到達階段,時間"];   // 分數不加逗號，Excel 才能排序
   rows.forEach((r, i) => lines.push([
-    i + 1, esc(r.name), r.score, r.hits, r.maxCombo, esc(`${r.stage} ${STAGE_TEXT[r.stage]}`), esc(new Date(r.t).toLocaleString("zh-TW"))
+    i + 1, esc(r.name), esc(MODE_TEXT[r.mode]), r.score, r.hits, r.maxCombo, esc(`${r.stage} ${STAGE_TEXT[r.stage]}`), esc(new Date(r.t).toLocaleString("zh-TW"))
   ].join(",")));
   const blob = new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" });   // 加 BOM，Excel 才不會亂碼
   const a = document.createElement("a");

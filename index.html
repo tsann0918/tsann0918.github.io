@@ -13,6 +13,8 @@
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500&family=Post+No+Bills+Colombo&display=swap"
       rel="stylesheet"
     />
+    <!-- 網站字型：宙黑體 ZevHeiTC-N（OFL 授權，檔案在 fonts/） -->
+    <link rel="stylesheet" href="css/zevheitc_n.css" />
     <link rel="stylesheet" href="css/style.css" />
     <link rel="stylesheet" href="css/base.css" />
     <link rel="stylesheet" href="css/risk-scroll.css" />
@@ -26,7 +28,8 @@
         }
       }
     </script>
-  </head>
+    <link rel="stylesheet" href="css/navDrop.css" />
+</head>
   <body>
     <!-- 導覽列 -->
     <header class="nav">
@@ -34,10 +37,20 @@
         <span class="logo-line1"><span class="logo-name">FROGet</span></span>
       </a>
       <nav class="menu">
-        <a href="ask.html">問答</a>
-        <a href="shop.html">商店</a>
+        <a href="about.html">關於我們</a>
+        <a href="store.html">商店</a>
         <a href="game.html">解壓遊戲</a>
-        <a href="pill.html">不累不累丸</a>
+        <!-- 詳細資訊：滑鼠移上去（手機點一下）出現下拉選單（js/navDrop.js） -->
+        <div class="nav-drop">
+          <button class="nav-drop-btn" type="button" aria-haspopup="true" aria-expanded="false">
+            詳細資訊
+          </button>
+          <div class="nav-drop-menu">
+            <a href="eye-detail.html">眼睛</a>
+            <a href="organ-detail.html">內臟</a>
+            <a href="arm-detail.html">手臂</a>
+          </div>
+        </div>
         <a class="cart-button" href="#"
           >購物車 (<span id="cart-count">0</span>)</a
         >
@@ -45,158 +58,19 @@
     </header>
 
     <main>
-      <!-- ===== 01 主視覺 ===== -->
-      <section class="home-hero" id="home-hero">
-        <!-- 文字層：不跟著插畫縮放，字級用 base.css 的共用字級（跟其他頁一致） -->
-        <div class="home-hero-text">
-          <h1
-            class="home-hero-title t-hero"
-            aria-label="FROG 加 FORGET 等於 FROGet"
-          >
-            <span>FROG+</span><span>FORGET</span><span>=</span
-            ><span>FROGet</span>
-          </h1>
-          <div class="home-hero-about">
-            <p class="home-hero-desc">
-              結合了「FROG（青蛙）」與「forget（忽視、忘記）」兩個概念，<br />日常容易被忽視的小病痛是我們的主要想解決的問題。
-            </p>
-            <p class="home-hero-tag">
-              小痛纏身，需多注意。小病難察，何時聞「鳴」
-            </p>
-          </div>
-        </div>
-
-        <!-- 插畫層：設計稿 1728×1057 等比例縮放（青蛙、部位按鈕、對話框位置照抄 Figma） -->
-        <div class="home-hero-inner" id="home-hero-inner">
-          <img
-            class="home-hero-frog"
-            src="img/frog-main.png"
-            alt="趴在電腦桌前的青蛙設計師"
-          />
-          <!-- 三個部位按鈕（點了直接進詳細頁；滑鼠移入會顯示該部位的對話框） -->
-          <a
-            class="body-button home-part part-eye"
-            data-part="eye"
-            href="eye-detail.html"
-            aria-label="眼睛常見症狀"
-          >
-            <img
-              src="img/btn-eye-default.png"
-              data-default="img/btn-eye-default.png"
-              data-active="img/btn-eye-active.png"
-              alt=""
-            />
-          </a>
-          <a
-            class="body-button home-part part-arm"
-            data-part="arm"
-            href="arm-detail.html"
-            aria-label="手臂常見症狀"
-          >
-            <img
-              src="img/btn-arm-default.png"
-              data-default="img/btn-arm-default.png"
-              data-active="img/btn-arm-active.png"
-              alt=""
-            />
-          </a>
-          <a
-            class="body-button home-part part-heart"
-            data-part="organ"
-            href="organ-detail.html"
-            aria-label="內臟常見症狀"
-          >
-            <img
-              src="img/btn-heart-default.png"
-              data-default="img/btn-heart-default.png"
-              data-active="img/btn-heart-active.png"
-              alt=""
-            />
-          </a>
-
-          <!-- 三個對話框：一次只顯示一個，眼睛 → 內臟 → 手臂 自動輪流（js/home.js） -->
-          <!-- 對話框：眼睛 -->
-          <div
-            class="home-popout"
-            data-popout="eye"
-            style="left: 1252px; top: 107px"
-          >
-            <div class="pop-inner">
-              <img class="popout-bubble" src="img/popout-bubble.svg" alt="" />
-              <div class="pop-body">
-                <p class="pop-head">
-                  <a class="pop-name" href="eye-detail.html">眼睛 ↗</a>
-                  <span class="pop-count"></span>
-                </p>
-                <div class="pop-chips">
-                  <a class="chip" href="eye-detail.html?symptom=0">眼睛乾澀</a>
-                  <a class="chip" href="eye-detail.html?symptom=1">酸脹疲勞</a>
-                  <a class="chip" href="eye-detail.html?symptom=2">視力模糊</a>
-                  <a class="chip" href="eye-detail.html?symptom=3">頭痛</a>
-                  <a class="chip" href="eye-detail.html?symptom=4">畏光刺癢</a>
-                </div>
-              </div>
-            </div>
-          </div>
-          <!-- 對話框：內臟 -->
-          <div
-            class="home-popout is-flip"
-            data-popout="organ"
-            style="left: 816px; top: 399px"
-          >
-            <div class="pop-inner">
-              <img
-                class="popout-bubble popout-bubble-flip"
-                src="img/popout-bubble-organ.svg"
-                alt=""
-              />
-              <div class="pop-body">
-                <p class="pop-head">
-                  <a class="pop-name" href="organ-detail.html">內臟 ↗</a>
-                  <span class="pop-count"></span>
-                </p>
-                <div class="pop-chips">
-                  <a class="chip" href="organ-detail.html?symptom=0"
-                    >胃食道逆流</a
-                  >
-                  <a class="chip" href="organ-detail.html?symptom=1"
-                    >脹氣｜消化不良</a
-                  >
-                  <a class="chip" href="organ-detail.html?symptom=2">便祕</a>
-                  <a class="chip" href="organ-detail.html?symptom=3">心悸</a>
-                  <a class="chip" href="organ-detail.html?symptom=4">痔瘡</a>
-                </div>
-              </div>
-            </div>
-          </div>
-          <!-- 對話框：手臂 -->
-          <div
-            class="home-popout is-flip"
-            data-popout="arm"
-            style="left: 1027px; top: 426px"
-          >
-            <div class="pop-inner">
-              <img
-                class="popout-bubble popout-bubble-flip"
-                src="img/popout-bubble-organ.svg"
-                alt=""
-              />
-              <div class="pop-body">
-                <p class="pop-head">
-                  <a class="pop-name" href="arm-detail.html">手臂 ↗</a>
-                  <span class="pop-count"></span>
-                </p>
-                <div class="pop-chips">
-                  <a class="chip" href="arm-detail.html?symptom=0">手腕痠痛</a>
-                  <a class="chip" href="arm-detail.html?symptom=1">滑鼠手</a>
-                  <a class="chip" href="arm-detail.html?symptom=2">肌腱炎</a>
-                  <a class="chip" href="arm-detail.html?symptom=3">肩頸痠痛</a>
-                  <a class="chip" href="arm-detail.html?symptom=4">手臂痠痛</a>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      <!-- ===== 00 第一屏：大字＋慢回彈舒壓青蛙（js/homeSquish.js）===== -->
+      <section class="home-squish" id="home-squish" aria-label="FROGet 舒壓青蛙">
+        <h1 class="home-squish-title" id="home-squish-title" aria-label="FROG 加 FORGET 等於 FROGet，FORGET TO SELF-CARE">
+          <!-- 左欄靠左、右欄靠右；四行佔畫面高度約 60% -->
+          <span class="sq-col sq-left"><span>FROG+</span><span>FORGET</span><span>=</span><span>FROGet</span></span>
+          <span class="sq-col sq-right"><span>FORGET</span><span>TO</span><span>SELF</span><span>-CARE</span></span>
+        </h1>
+        <!-- 玩青蛙時掉下來的症狀小膠囊（js/homeCapsules.js 產生）：在字前面、青蛙後面 -->
+        <div class="home-squish-caps" id="home-squish-caps"></div>
+        <!-- 青蛙蓋在字前面：點一下戳、按住捏、按住拖曳拉；拖曳青蛙外面可以轉動 -->
+        <canvas class="home-squish-canvas" id="home-squish-canvas" role="img" aria-label="可以戳、捏、拉的綠色果凍青蛙頭"></canvas>
+        <!-- 青蛙說話的提示對話框（js/homeHints.js）：戳 → 捏 → 拉 → 轉，一步一步教 -->
+        <div class="home-squish-hint" id="home-squish-hint" aria-live="polite"><div class="hint-box"><span></span><svg class="hint-tail" viewBox="0 0 34 23" aria-hidden="true"><path d="M3 -2 H33 V0.5 H27.5 C20 12 11 20 0 23 C6 16 10 9 10 0.5 H3 Z" fill="#fff"/><path d="M3 0.5 H10 C10 9 6 16 0 23 C11 20 20 12 27.5 0.5 H33" fill="none" stroke="#000" stroke-width="1" stroke-linejoin="miter" stroke-miterlimit="10"/></svg></div></div>
       </section>
 
       <!-- ===== 風險數據：垂直捲動 → 橫向滑行 ===== -->
@@ -208,7 +82,7 @@
               <h2 class="intro-title" id="intro-title">
                 小痛<br />會自己好嗎？
               </h2>
-              <p class="intro-sub">三組研究數據，告訴你放著不管會怎樣。</p>
+              <p class="intro-sub">兩組研究數據，告訴你放著不管會怎樣。</p>
               <p class="intro-arrow" aria-hidden="true">→</p>
             </article>
 
@@ -354,7 +228,7 @@
                 <a class="home-row" href="eye-detail.html?symptom=0"
                   ><span>眼睛乾澀</span
                   ><svg
-                    class="row-arrow"
+                    class="row-arrow hover-arrow ha-up-right"
                     width="24"
                     height="24"
                     viewBox="0 0 24 24"
@@ -374,7 +248,7 @@
                 <a class="home-row" href="eye-detail.html?symptom=1"
                   ><span>酸脹疲勞</span
                   ><svg
-                    class="row-arrow"
+                    class="row-arrow hover-arrow ha-up-right"
                     width="24"
                     height="24"
                     viewBox="0 0 24 24"
@@ -394,7 +268,7 @@
                 <a class="home-row" href="eye-detail.html?symptom=2"
                   ><span>視力模糊</span
                   ><svg
-                    class="row-arrow"
+                    class="row-arrow hover-arrow ha-up-right"
                     width="24"
                     height="24"
                     viewBox="0 0 24 24"
@@ -414,7 +288,7 @@
                 <a class="home-row" href="eye-detail.html?symptom=3"
                   ><span>頭痛</span
                   ><svg
-                    class="row-arrow"
+                    class="row-arrow hover-arrow ha-up-right"
                     width="24"
                     height="24"
                     viewBox="0 0 24 24"
@@ -434,7 +308,7 @@
                 <a class="home-row" href="eye-detail.html?symptom=4"
                   ><span>畏光刺癢</span
                   ><svg
-                    class="row-arrow"
+                    class="row-arrow hover-arrow ha-up-right"
                     width="24"
                     height="24"
                     viewBox="0 0 24 24"
@@ -468,7 +342,7 @@
                 <a class="home-row" href="organ-detail.html?symptom=0"
                   ><span>胃食道逆流</span
                   ><svg
-                    class="row-arrow"
+                    class="row-arrow hover-arrow ha-up-right"
                     width="24"
                     height="24"
                     viewBox="0 0 24 24"
@@ -488,7 +362,7 @@
                 <a class="home-row" href="organ-detail.html?symptom=1"
                   ><span>脹氣消化不良</span
                   ><svg
-                    class="row-arrow"
+                    class="row-arrow hover-arrow ha-up-right"
                     width="24"
                     height="24"
                     viewBox="0 0 24 24"
@@ -508,7 +382,7 @@
                 <a class="home-row" href="organ-detail.html?symptom=2"
                   ><span>便祕</span
                   ><svg
-                    class="row-arrow"
+                    class="row-arrow hover-arrow ha-up-right"
                     width="24"
                     height="24"
                     viewBox="0 0 24 24"
@@ -528,7 +402,7 @@
                 <a class="home-row" href="organ-detail.html?symptom=3"
                   ><span>心悸</span
                   ><svg
-                    class="row-arrow"
+                    class="row-arrow hover-arrow ha-up-right"
                     width="24"
                     height="24"
                     viewBox="0 0 24 24"
@@ -548,7 +422,7 @@
                 <a class="home-row" href="organ-detail.html?symptom=4"
                   ><span>痔瘡</span
                   ><svg
-                    class="row-arrow"
+                    class="row-arrow hover-arrow ha-up-right"
                     width="24"
                     height="24"
                     viewBox="0 0 24 24"
@@ -582,7 +456,7 @@
                 <a class="home-row" href="arm-detail.html?symptom=0"
                   ><span>手腕痠痛</span
                   ><svg
-                    class="row-arrow"
+                    class="row-arrow hover-arrow ha-up-right"
                     width="24"
                     height="24"
                     viewBox="0 0 24 24"
@@ -602,7 +476,7 @@
                 <a class="home-row" href="arm-detail.html?symptom=1"
                   ><span>滑鼠手</span
                   ><svg
-                    class="row-arrow"
+                    class="row-arrow hover-arrow ha-up-right"
                     width="24"
                     height="24"
                     viewBox="0 0 24 24"
@@ -622,7 +496,7 @@
                 <a class="home-row" href="arm-detail.html?symptom=2"
                   ><span>肌腱炎</span
                   ><svg
-                    class="row-arrow"
+                    class="row-arrow hover-arrow ha-up-right"
                     width="24"
                     height="24"
                     viewBox="0 0 24 24"
@@ -642,7 +516,7 @@
                 <a class="home-row" href="arm-detail.html?symptom=3"
                   ><span>肩頸痠痛</span
                   ><svg
-                    class="row-arrow"
+                    class="row-arrow hover-arrow ha-up-right"
                     width="24"
                     height="24"
                     viewBox="0 0 24 24"
@@ -662,7 +536,7 @@
                 <a class="home-row" href="arm-detail.html?symptom=4"
                   ><span>手臂痠痛</span
                   ><svg
-                    class="row-arrow"
+                    class="row-arrow hover-arrow ha-up-right"
                     width="24"
                     height="24"
                     viewBox="0 0 24 24"
@@ -715,5 +589,8 @@
     <script src="js/home.js"></script>
     <script type="module" src="js/riskFrogs.js"></script>
     <script type="module" src="js/riskStats.js"></script>
+    <!-- 2D 物理（掉落膠囊互相碰撞、堆疊） -->
+    <script src="https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js"></script>
+    <script type="module" src="js/homeSquish.js"></script>
   </body>
 </html>

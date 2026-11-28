@@ -48,17 +48,25 @@
   font-size: 16px;
 }
 .theme-line .symptom-nav-item:hover {
-  background: transparent;
+  background: var(--lime-100);   /* 滑鼠移入：淡綠（同首頁字卡） */
   padding-left: 10px;
 }
-/* 目前的症狀：整列反黑、箭頭萊姆綠（同首頁字卡滑鼠移入） */
+/* 目前的症狀：整列萊姆綠、黑箭頭 */
 .theme-line .symptom-nav-item.is-active {
   padding-left: 16px;
-  background: var(--ink-900);
-  color: var(--white);
+  background: var(--lime-500);
+  color: var(--ink-900);
 }
 .theme-line .symptom-nav-item.is-active::after {
-  color: var(--lime-500);
+  color: var(--ink-900);
+}
+/* 箭頭滑入（從左下往右上） */
+@media (prefers-reduced-motion: no-preference) {
+  .theme-line .symptom-nav-item:hover::after {
+    --ax: -0.35em;
+    --ay: 0.35em;
+    animation: arrow-slide-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
 }
 
 /* ---------- 右側內容：拿掉圓角大框，改成頂線 ---------- */
@@ -156,12 +164,13 @@
 .theme-line .quick-card + .quick-card {
   background: var(--lime-100);
 }
+/* 滑鼠移入：白卡變淡綠；本來就淡綠的「最快的舒緩」變萊姆綠；字維持黑 */
 .theme-line .quick-card:hover {
-  background: var(--ink-900);
-  color: var(--white);
+  background: var(--lime-100);
+  color: var(--ink-900);
 }
-.theme-line .quick-card:hover .quick-eyebrow {
-  color: var(--lime-500);
+.theme-line .quick-card + .quick-card:hover {
+  background: var(--lime-500);
 }
 
 /* ---------- 舒緩方法：卡片改成細線格子 ---------- */

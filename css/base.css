@@ -18,6 +18,11 @@ body.theme-line {
   position: relative;
   border-bottom: 1px solid var(--ink-900);
 }
+/* 遊戲頁、關於我們：導覽列下面不要黑線 */
+.game-page .nav,
+.about-page .nav {
+  border-bottom: 0;
+}
 .theme-line .menu a:not(.cart-button) {
   position: relative;
 }
@@ -93,8 +98,8 @@ body.theme-line {
 }
 .btn-line:hover,
 .btn-line:focus-visible {
-  background: var(--ink-900);
-  color: var(--lime-500);
+  background: var(--lime-100);   /* 滑鼠移入：淡綠底＋黑字 */
+  color: var(--ink-900);
   outline: none;
 }
 

@@ -1,0 +1,9 @@
+# Mac 自動產生的檔案
+.DS_Store
+
+# 工作用檔案（灰模、截圖、壓縮檔等），網站用不到
+Claude outputs/
+
+# 舊的 F 版宙黑體（網站已改用 N 版 fonts/zevheitc_n）
+fonts/zevheitc_f/
+css/zevheitc_f.css

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>關於我們｜FROGet</title>
+    <link rel="icon" type="image/png" href="img/favicon.png" />
+    <link rel="apple-touch-icon" href="img/favicon-180.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&family=Post+No+Bills+Colombo&display=swap"
+      rel="stylesheet"
+    />
+    <!-- 網站字型：宙黑體 ZevHeiTC-N（OFL 授權，檔案在 fonts/） -->
+    <link rel="stylesheet" href="css/zevheitc_n.css" />
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/about.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+    <link rel="stylesheet" href="css/navDrop.css" />
+</head>
+  <body class="theme-line about-page">
+    <!-- 導覽列 -->
+    <header class="nav">
+      <a class="logo" href="index.html">
+        <span class="logo-line1"><span class="logo-name">FROGet</span></span>
+      </a>
+      <nav class="menu">
+        <a href="about.html" aria-current="page">關於我們</a>
+        <a href="store.html">商店</a>
+        <a href="game.html">解壓遊戲</a>
+        <!-- 詳細資訊：滑鼠移上去（手機點一下）出現下拉選單（js/navDrop.js） -->
+        <div class="nav-drop">
+          <button class="nav-drop-btn" type="button" aria-haspopup="true" aria-expanded="false">
+            詳細資訊
+          </button>
+          <div class="nav-drop-menu">
+            <a href="eye-detail.html">眼睛</a>
+            <a href="organ-detail.html">內臟</a>
+            <a href="arm-detail.html">手臂</a>
+          </div>
+        </div>
+        <a class="cart-button" href="#">購物車 (<span id="cart-count">0</span>)</a>
+      </nav>
+    </header>
+
+    <main class="about-hero" id="aboutHero">
+      <h1 class="about-sr">關於我們</h1>
+      <!-- 3D 泡泡青蛙頭（js/about.js）：一開始裡面是箭頭；點青蛙博士換醜照，點青蛙頭只會 Q 彈晃一下 -->
+      <canvas class="about-canvas" id="aboutCanvas" aria-hidden="true"></canvas>
+      <!-- 青蛙頭的點擊區（位置由 about.js 對齊青蛙頭） -->
+      <button class="about-swap" id="aboutSwap" type="button" aria-label="點青蛙頭，讓牠晃一下"></button>
+      <!-- 兩位青蛙博士（各自的去背圖）：點哪一位，青蛙頭就轉一圈換成他的醜照
+           醜照放 img/about/ugly/left/ 和 img/about/ugly/right/，檔名 01.png（或 .jpg）、02…依序編號 -->
+      <div class="about-team">
+        <button class="about-doc about-doc--left" type="button" data-who="left" aria-label="左邊的青蛙博士，點一下看他的醜照">
+          <img src="img/about/team-left.webp" width="987" height="2914" alt="青蛙博士（左），穿萊姆綠實驗袍、雙手插口袋" />
+        </button>
+        <button class="about-doc about-doc--right" type="button" data-who="right" aria-label="右邊的青蛙博士，點一下看他的醜照">
+          <img src="img/about/team-right.webp" width="1204" height="2834" alt="青蛙博士（右），穿萊姆綠實驗袍、抓頭吐舌頭" />
+        </button>
+      </div>
+    </main>
+
+    <script src="js/base.js"></script>
+    <script type="module" src="js/about.js"></script>
+  </body>
+</html>

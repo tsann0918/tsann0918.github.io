@@ -7,6 +7,7 @@
   const DESIGN_WIDTH = 1728;
 
   function resizeHero() {
+    if (!hero || !heroInner) return;   // 舊主視覺已經拿掉時就跳過
     const scale = hero.clientWidth / DESIGN_WIDTH;
     heroInner.style.setProperty("--hero-scale", scale);
     // 對話框反向縮放回實際大小（字級才會跟其他頁一致）；窄螢幕最多放大 1.5 倍，免得蓋滿青蛙
@@ -106,6 +107,7 @@
     if (key === current) return;
     const prev = current ? pops[current] : null;
     const next = pops[key];
+    if (!next) return;                  // 沒有對話框（舊主視覺已經拿掉）
     current = key;
     // 部位按鈕：目前這個換成 Active 圖，其他換回預設
     Object.keys(parts).forEach(function (k) {
@@ -155,6 +157,7 @@
   }
   ORDER.forEach(function (key) {
     const part = parts[key];
+    if (!part || !pops[key]) return;    // 舊主視覺已經拿掉時就跳過
     part.addEventListener("mouseenter", function () { hold(key); });
     part.addEventListener("mouseleave", release);
     part.addEventListener("focus", function () { hold(key); });
@@ -169,7 +172,7 @@
   });
 
   // 主視覺捲出畫面就暫停輪播，回來再繼續
-  new IntersectionObserver(function (entries) {
+  if (hero) new IntersectionObserver(function (entries) {
     heroVisible = entries[0].isIntersecting;
     if (current) schedule();
   }).observe(hero);
@@ -183,6 +186,7 @@
 
   mm.add("(prefers-reduced-motion: no-preference)", function () {
     // 主視覺：四行大字依序往上浮現 → 說明文字 → 青蛙從右邊滑入、部位按鈕彈出 → 症狀對話框出現
+    if (hero) {
     const intro = gsap.timeline({ defaults: { ease: "power3.out" } });
     intro
       .from(".home-hero-title span", { yPercent: 60, opacity: 0, duration: 0.8, stagger: 0.12 })
@@ -200,6 +204,7 @@
       y: -80, ease: "none",
       scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: true },
     });
+    } // 舊主視覺的動畫到這裡
 
     // 字卡：頂線由左畫出 → 圖示、部位名稱、症狀列依序浮上來
     const cards = gsap.timeline({ scrollTrigger: { trigger: ".home-cards-row", start: "top 75%" } });

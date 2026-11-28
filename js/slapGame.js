@@ -9,7 +9,9 @@
      1 正常 → 2 臉腫起來了 → 3 被打到好開心（變粉紅、愛心眼、上下伸縮顫抖）
    ========================================================= */
 import { createFrogSlap } from './frogSlap.js';
-import { fmt, STAGE_TEXT, loadScores, addScore, sortScores, syncAndLoad, statusText } from './slapScores.js';
+import { createScore3D } from './score3d.js';
+import { createCancanLevel } from './cancanLevel.js';   // 第二關：康康舞曲節拍打擊
+import { fmt, STAGE_TEXT, MODE_TEXT, loadScores, addScore, sortScores, syncAndLoad, statusText } from './slapScores.js';
 
 /* ---------- 可以自己調的參數 ---------- */
 const CONFIG = {
@@ -35,6 +37,7 @@ const CONFIG = {
   // 青蛙的三個階段：分數到這裡就升級（分數不會倒退）
   STAGE2_AT: 2888,         // 階段 2：臉腫起來了
   STAGE3_AT: 7777,         // 階段 3：被打到好開心
+  STAGE4_AT: 19999,        // 階段 4：完全不會累（透明泡泡＋不累不累丸＋星星眼）
 
   COMBO_WINDOW_MS: 2200,   // 打中後多久內沒再打中，連擊就歸零
   // 每一巴掌的分數 =（基本分 × 力道加成 ＋ 隨機零頭）× 連擊倍數
@@ -50,17 +53,44 @@ const CONFIG = {
 
   // 結算時依分數推薦商品（⚠ 範例資料，請換成商店的真實商品）
   PRODUCTS: [
-    { minScore: 0,    name: "【範例】F-TRANSFER 體驗單片",   desc: "力道還很溫柔，先從一片開始，把痠痛轉給青蛙吧。", url: "shop.html" },
-    { minScore: 2888, name: "【範例】F-TRANSFER 6 片入夾鏈袋", desc: "青蛙的臉都腫了，你的肩頸應該也差不多。", url: "shop.html" },
-    { minScore: 7777, name: "【範例】F-TRANSFER 家庭號",       desc: "青蛙已經被你打到愛上你了，痠痛太多請直接囤貨。", url: "shop.html" }
+    { minScore: 0,    name: "【範例】F-TRANSFER 體驗單片",   desc: "力道還很溫柔，先從一片開始，把痠痛轉給青蛙吧。", url: "store.html" },
+    { minScore: 2888, name: "【範例】F-TRANSFER 6 片入夾鏈袋", desc: "青蛙的臉都腫了，你的肩頸應該也差不多。", url: "store.html" },
+    { minScore: 7777, name: "【範例】F-TRANSFER 家庭號",       desc: "青蛙已經被你打到愛上你了，痠痛太多請直接囤貨。", url: "store.html" },
+    { minScore: 19999, name: "頭好壯壯，讀設計的好肉體",          desc: "有夠蛙賽，建議就讀國立台灣藝術大學視覺傳達設計學系。",
+      url: "https://vcd.ntua.edu.tw", newTab: true, label: "去系上看看 ↗" }   // 外部網站：另開分頁
   ],
 
-  // 頒獎台上的青蛙圖：第 1 名是粉紅愛心青蛙
-  PODIUM_FROG: { 1: "img/game-frog-love.png", 2: "img/game-frog-idle.png", 3: "img/game-frog-idle.png" },
+  // 頒獎台上的 3D 青蛙（會轉頭看滑鼠、點了會彈）：第 1 名＝階段 4 泡泡、第 2 名＝階段 3 粉紅愛心、第 3 名＝階段 2 腫臉
+  PODIUM_STAGE: { 1: 4, 2: 3, 3: 2 },
+
+
+  // 升階段的變身：頭往上拉長＋像陀螺一樣高速旋轉（這段時間倒數暫停、揮手不算）
+  MORPH: { time: 1.6, turns: 10, stretch: 1.6, lines: 0, bounce: 0.45 },   // 秒數、轉幾圈、拉長幾倍、速度線條數（0＝不要線）、停下來壓扁回彈幅度
+  MORPH_BANNER: { 2: "臉腫起來了！", 3: "被打到好開心 💗", 4: "呱。你完全不會累！" },  // 停下來後跳出的大字
 
   // 3D 青蛙的外觀與手感（參數面板調好的定案值；沒寫的就用 frogSlap.js 的預設）
-  FROG: { cameraDist: 4.6, cameraLift: 0.2 }
+  FROG: { cameraDist: 4.6, cameraLift: 0.2 },
+
+  // 滑鼠點擊模式：點青蛙任何地方＝打一巴掌，自動左一下、右一下輪流（計分方式跟鏡頭模式一樣）
+  CLICK: {
+    POWER: 0.6,            // 每一下固定的力道（0.25 最輕～1 最重；0.6＝中等）
+    FIRST_SIDE: "left"     // 第一下用哪隻手（left＝左手，打在青蛙右臉）
+  }
 };
+
+/* ---------- 遊玩模式：camera＝鏡頭揮手、click＝滑鼠點擊（記住上次選的） ---------- */
+const MODE_KEY = "frogSlap3d.mode";
+const MODE_COPY = {
+  camera: {
+    desc: "對著鏡頭把手橫著揮過青蛙，把痠痛轉給牠。打越多，青蛙的臉會腫起來，最後……被打到好開心。",
+    step2: ["手橫著揮過青蛙", "揮越快，巴掌越大力"]
+  },
+  click: {
+    desc: "用滑鼠點青蛙就是一巴掌，左一下、右一下自動輪流，把痠痛轉給牠。打越多，青蛙的臉會腫起來，最後……被打到好開心。",
+    step2: ["用滑鼠點青蛙", "左一下、右一下自動輪流，點越快分數越高"]
+  }
+};
+let gameMode = (() => { try { return localStorage.getItem(MODE_KEY) === "click" ? "click" : "camera"; } catch (e) { return "camera"; } })();
 
 /* ---------- 連擊階段：數字越高特效越誇張 ---------- */
 const TIERS = [
@@ -90,17 +120,70 @@ const playerNameEl = $("playerName"), nextBtn = $("nextBtn"), againBtn = $("agai
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const MOUSE_TEST = new URLSearchParams(location.search).has("mouse");   // 網址加 ?mouse：不開鏡頭，用滑鼠拖曳測試
+const STAGE4_TEST = new URLSearchParams(location.search).has("stage4");
+const L2_TEST = new URLSearchParams(location.search).has("l2");          // 網址加 ?l2：倒數完直接進第二關（測試用）
+const SKIP_L2 = new URLSearchParams(location.search).has("nol2");        // 網址加 ?nol2：只玩第一關（測試用）  // 網址加 ?stage4：開始後直接跳到階段 4（測試用）
+// 階段 4 的星星眼：綠 → 藍 → 粉三色漸層星（定案；另一款 'lime' 是螢光綠立體星）
+const STAR_STYLE = "gradient";
+// 階段 4 泡泡邊光的四色比例 [綠, 桃紅, 淡粉, 藍]：定案用粉色比例高的版本
+// （其他比較過的：藍色比例高 [0.35, 0.3, 0.4, 1.6]、綠色比例高 [1.8, 0.4, 0.3, 0.35]）
+const BUBBLE_PALETTE = [0.4, 1.0, 1.0, 0.35];
 
 /* ---------- 3D 青蛙 ---------- */
 // 鏡頭畫面放進 3D 場景當背景，玻璃青蛙才折射得到玩家；<video> 本身不顯示
-const frog = createFrogSlap($("frog3d"), { ...CONFIG.FROG, external: true, background: "video", video, fx: !reduceMotion });
+const frog = createFrogSlap($("frog3d"), {
+  ...CONFIG.FROG, external: true, background: "video", video, fx: !reduceMotion, starStyle: STAR_STYLE, bubblePalette: BUBBLE_PALETTE,
+  morphTime: CONFIG.MORPH.time, morphTurns: CONFIG.MORPH.turns, morphStretch: CONFIG.MORPH.stretch, morphLines: CONFIG.MORPH.lines, morphBounce: CONFIG.MORPH.bounce
+});
 window.__frog = frog;                           // 方便在主控台調整
 
 // 初始頁的大青蛙、結算頁「這一局的青蛙」：透明背景，轉頭看滑鼠，點牠會被打一下（只是好玩，不計分）
-const decoFrogOpts = { background: "none", lookAtPointer: true, roundTime: 0, stage2At: Infinity, stage3At: Infinity,
+const decoFrogOpts = { background: "none", lookAtPointer: true, roundTime: 0, stage2At: Infinity, stage3At: Infinity, stage4At: Infinity, starStyle: STAR_STYLE, bubblePalette: BUBBLE_PALETTE, bubbleSolid: true, overscan: 1.8,
                        fx: !reduceMotion, cameraDist: 4.3, cameraLift: -0.05, knock: 14, shake: 0 };
-const heroFrog = createFrogSlap($("heroFrog"), { ...decoFrogOpts });
-const resFrog = createFrogSlap($("resFrog"), { ...decoFrogOpts });
+const heroFrog = createFrogSlap($("heroFrog"), { ...decoFrogOpts, cameraDist: 3.5 });   // 鏡頭拉到最近（3.5 是 frogSlap 允許的最近距離）
+
+/* 大青蛙墊在字後面（初始頁、結算頁共用）：
+   上緣離導覽列 24px、下緣離下面那條線 24px、水平置中對齊那一排 */
+function layoutFrogBehind(el, box, lineEl) {
+  const nav = document.querySelector(".nav");
+  if (!el || !box || !nav || !lineEl || !box.offsetParent) return;
+  const GAP = 24;
+  const ir = box.getBoundingClientRect(), nr = nav.getBoundingClientRect(), sr = lineEl.getBoundingClientRect();
+  const top = nr.bottom + GAP - ir.top;
+  let h = Math.max(120, sr.top - GAP - (nr.bottom + GAP));
+  h = Math.min(h, sr.width / HERO_ASPECT);                 // 太窄時：寬度不超過下面那一排
+  const w = h * HERO_ASPECT;
+  const y = top + (sr.top - GAP - ir.top - top - h) / 2;   // 高度被寬度限制時：上下置中
+  // 青蛙在 3D 框裡只佔大約 1/HERO_SCALE，所以框放大 HERO_SCALE 倍、中心不變 → 青蛙本身剛好落在上面算的範圍
+  const H = h * HERO_SCALE, W = w * HERO_SCALE;
+  Object.assign(el.style, {
+    top: `${y + h / 2 - H / 2 + H * HERO_DY}px`,
+    left: `${sr.left - ir.left + sr.width / 2 - W / 2}px`,
+    width: `${W}px`, height: `${H}px`,
+  });
+}
+const HERO_ASPECT = 1.18;  // 青蛙本身的寬高比
+const HERO_SCALE = 1.2;    // 框比青蛙大多少
+const HERO_DY = 0.019;     // 青蛙在框裡稍微偏上，框往下挪一點補回來
+const layoutHeroFrog = () => layoutFrogBehind($("heroFrog"), document.querySelector(".g-intro"), document.querySelector(".g-intro .g-steps"));
+const layoutFrogs = layoutHeroFrog;
+layoutFrogs();
+new ResizeObserver(layoutHeroFrog).observe(document.querySelector(".g-intro"));
+window.addEventListener("resize", layoutFrogs);
+if (document.fonts) document.fonts.ready.then(layoutFrogs);
+const resFrog = createFrogSlap($("resFrog"), { ...decoFrogOpts, cameraDist: 3.5, overscan: 3.2 });   // 推薦項目左邊的小青蛙：畫布放大 3.2 倍，打擊光環、星星不會被切掉
+const resScore3d = createScore3D($("resScore3d"));   // 結算頁的 3D 立體分數
+// 第二關：康康舞曲（第一關結束後接著玩）
+const cancan = createCancanLevel({
+  root: $("cancan"),
+  getAudio: () => { unlockAudio(); return ac; },
+  mode: () => gameMode,
+  handLandmarker: () => (MOUSE_TEST ? null : handLandmarker),
+  video,
+  swapHand: CONFIG.SWAP_HANDEDNESS,
+  onEnd: stats => showResult(stats),
+  onExit: () => { roundId++; resetFrog(); goToLobby(false); }   // 中途離開：不記成績
+});
 
 /* ---------- 遊戲狀態 ---------- */
 let handLandmarker = null;
@@ -109,6 +192,7 @@ let score = 0, hits = 0;
 let combo = 0, maxCombo = 0;
 let frogStage = 1;                              // 青蛙目前第幾階段
 let busyUntil = 0;                              // 升階段演出中，這段時間內的揮動不算
+let morphing = false;                           // 正在變身：倒數暫停
 let timeLeft = CONFIG.GAME_SECONDS;
 let countdownTimer = null, comboTimer = null;
 let lastVideoTime = -1;
@@ -120,6 +204,7 @@ const lastSwing = { left: 0, right: 0 };
 const HAND_COLOR = { left: "#ff5391", right: "#c8fa6e" };   // 左手粉紅、右手萊姆綠
 let trails = [];
 let lastHitPos = null;                          // 最近一次打中的位置（給跳字定位）
+let nextClickSide = CONFIG.CLICK.FIRST_SIDE;    // 滑鼠模式：下一下用哪隻手
 
 const tierOf = c => TIERS.reduce((t, x, i) => (c >= x.min ? i : t), 0);
 const multOf = c => (c >= 20 ? 4 : c >= 10 ? 3 : c >= 5 ? 2 : 1);
@@ -209,7 +294,7 @@ function startHearts(ol) {
     h.innerHTML = HEART_SVG;
     h.style.left = `${li.clientWidth / 2 + rand(-frogImg.clientWidth * 0.35, frogImg.clientWidth * 0.35) - 9}px`;
     h.style.top = `${frogImg.offsetTop + frogImg.clientHeight * 0.2}px`;
-    h.style.color = pick(["#ff5391", "#ffbdd1", "#ff3d8b"]);
+    h.style.color = pick(["#ff5391", "#ffbad1", "#00daff", "#c8fa6e"]);   // 第一名是泡泡青蛙：用標準色
     li.appendChild(h);
     const s = rand(0.7, 1.3), dx = rand(-24, 24);
     h.animate([
@@ -347,6 +432,23 @@ function playSound(name, tier = 0) {
   } else if (name === "boom") {
     synthTone(t, 110, 0.55, 0.9, "sine", 28);                                       // 轟！
     synthNoise(t, 0.5, 1800, 120, 0.7, 0.6);
+  } else if (name === "spinup") {
+    // 變身旋轉：鋸齒波由低到高＋風聲，tier 這裡不用，第三個參數是秒數
+    const dur = arguments[2] || 1.9;
+    const o = ac.createOscillator(), g = ac.createGain(), bp = ac.createBiquadFilter();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(70, t);
+    o.frequency.exponentialRampToValueAtTime(1400, t + dur);
+    bp.type = "bandpass"; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(300, t);
+    bp.frequency.exponentialRampToValueAtTime(3200, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.28, t + 0.25);
+    g.gain.setValueAtTime(0.28, t + dur * 0.85);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(bp).connect(g).connect(ac.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+    synthNoise(t, dur, 400, 6000, 0.18, 1.1);
   } else if (name === "stageup") {
     [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => synthTone(t + 0.1 + i * 0.07, f, 0.22, 0.28, "square"));
     synthTone(t, 120, 0.5, 0.3, "sawtooth", 900);                 // 升級
@@ -456,47 +558,17 @@ function showBanner(text) {
 }
 
 /* =========================================================
-   青蛙升階段：全螢幕轉場
+   青蛙升階段：變身（頭往上拉長＋陀螺高速旋轉，轉最快時換成新樣子，停下來砰一聲壓扁彈回）
    ========================================================= */
-const STAGE_INTRO_MS = 2000;
-const STAGE_INTRO_TEXT = {
-  2: { en: "STAGE 2", zh: "臉腫起來了", sub: "繼續打，看看會怎樣" },
-  3: { en: "STAGE 3", zh: "被打到好開心", sub: "青蛙愛上你的巴掌了" }
-};
-function stageIntro(n) {
-  const el = $("stageIntro");
-  const band = el.querySelector(".si-band"), en = el.querySelector(".si-en"), zh = el.querySelector(".si-zh"),
-        sub = el.querySelector(".si-sub");
-  en.textContent = STAGE_INTRO_TEXT[n].en; zh.textContent = STAGE_INTRO_TEXT[n].zh; sub.textContent = STAGE_INTRO_TEXT[n].sub;
-  el.hidden = false;
-  if (reduceMotion) { setTimeout(() => { el.hidden = true; }, 900); return; }
-  el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.82 }, { opacity: 0 }],
-             { duration: STAGE_INTRO_MS, easing: "linear" });
-  band.animate([
-    { transform: "translateX(-110%)" },
-    { transform: "translateX(0)", offset: 0.22, easing: "cubic-bezier(.2,.9,.2,1)" },
-    { transform: "translateX(0)", offset: 0.78 },
-    { transform: "translateX(110%)" }
-  ], { duration: STAGE_INTRO_MS });
-  zh.animate([
-    { opacity: 0, transform: "translateY(30%)" },
-    { opacity: 0, transform: "translateY(30%)", offset: 0.15 },
-    { opacity: 1, transform: "translateY(0)", offset: 0.34, easing: "ease-out" },
-    { opacity: 1, transform: "translateY(0)", offset: 0.8 },
-    { opacity: 0, transform: "translateY(-10%)" }
-  ], { duration: STAGE_INTRO_MS });
-  setTimeout(() => { el.hidden = true; }, STAGE_INTRO_MS + 50);
-}
-
 // 鏡頭畫面的色罩：階段 1 稍暗、階段 2 偏粉、階段 3 更粉
-const STAGE_TINT = { 1: ["#000000", 0.25], 2: ["#ff5391", 0.22], 3: ["#ffbdd1", 0.32] };
+const STAGE_TINT = { 1: ["#000000", 0.25], 2: ["#ff5391", 0.22], 3: ["#ffbdd1", 0.32], 4: ["#00daff", 0.16] };
 function applyStageTint() { const [c, a] = STAGE_TINT[frogStage]; frog.setBgTint(c, a); }
 
 // 上排的階段標籤＋最底下的進度條
 function updateStageHud() {
   stagePill.textContent = `( 0${frogStage} ) ${STAGE_TEXT[frogStage]}`;
-  const lo = frogStage === 1 ? 0 : CONFIG.STAGE2_AT;
-  const next = frogStage === 1 ? CONFIG.STAGE2_AT : frogStage === 2 ? CONFIG.STAGE3_AT : null;
+  const AT = [0, 0, CONFIG.STAGE2_AT, CONFIG.STAGE3_AT, CONFIG.STAGE4_AT];   // 每個階段的起點分數
+  const lo = AT[frogStage], next = AT[frogStage + 1] ?? null;
   if (next) {
     stageBar.style.width = `${clamp((score - lo) / (next - lo), 0, 1) * 100}%`;
     stageNumEl.textContent = `${fmt(Math.min(score, next))} / ${fmt(next)} → 下一階段`;
@@ -509,17 +581,39 @@ function updateStageHud() {
 function setFrogStage(n) {
   if (n <= frogStage || !running) return;
   frogStage = n;
-  stage.dataset.stage = String(n);
-  frog.setStage(n);
-  applyStageTint();
   updateStageHud();
-  busyUntil = performance.now() + (reduceMotion ? 300 : STAGE_INTRO_MS + 200);   // 轉場中不算揮動
-  stageIntro(n);
-  playSound("stageup");
-  playSound("croakBig");
-  megaFlash();
-  megaShake();
-  [260, 520].forEach(d => setTimeout(() => { if (running) { megaFlash(); playSound("boom"); } }, d));
+  breakCombo(false);                            // 變身中不能打，連擊先結束
+
+  // 開了「減少動態」：不轉，直接換樣子
+  if (reduceMotion) {
+    frog.setStage(n);
+    stage.dataset.stage = String(n);
+    applyStageTint();
+    showBanner(CONFIG.MORPH_BANNER[n]);
+    playSound("stageup");
+    busyUntil = performance.now() + 300;
+    return;
+  }
+
+  morphing = true;                              // 倒數暫停
+  busyUntil = Infinity;                         // 變身中揮手不算
+  const dur = CONFIG.MORPH.time;
+  playSound("spinup", 0, dur * 0.76);           // 轉越快音越高
+  frog.morphTo(n, {
+    // 轉最快、看不清楚的那一刻換樣子：背景色罩、階段標籤一起換
+    onSwitch: () => { stage.dataset.stage = String(n); applyStageTint(); },
+    // 停下來：白光一閃＋轟一聲，跳出大字
+    onLand: () => {
+      megaFlash();
+      shake(2.2);
+      playSound("boom");
+      playSound("croakBig");
+      setTimeout(() => { if (running) { showBanner(CONFIG.MORPH_BANNER[n]); playSound("stageup"); } }, 120);
+    }
+  }).then(() => {
+    morphing = false;
+    busyUntil = performance.now() + 150;
+  });
 }
 
 /* =========================================================
@@ -589,7 +683,8 @@ function registerHit(side, power, yNorm) {
   }
 
   updateStageHud();
-  if (frogStage < 3 && score >= CONFIG.STAGE3_AT) setTimeout(() => setFrogStage(3), 350);
+  if (frogStage < 4 && score >= CONFIG.STAGE4_AT) setTimeout(() => setFrogStage(4), 350);
+  else if (frogStage < 3 && score >= CONFIG.STAGE3_AT) setTimeout(() => setFrogStage(3), 350);
   else if (frogStage < 2 && score >= CONFIG.STAGE2_AT) setTimeout(() => setFrogStage(2), 350);
 }
 
@@ -668,6 +763,7 @@ function drawTrails(now) {
 function loop() {
   requestAnimationFrame(loop);
   if (!handLandmarker || video.readyState < 2 || page.dataset.view !== "play") return;
+  if (gameMode === "click") return;             // 滑鼠模式：不偵測手
   if (video.currentTime === lastVideoTime) return;
   lastVideoTime = video.currentTime;
 
@@ -720,7 +816,7 @@ function loop() {
     ctx.strokeStyle = "#000";
     ctx.stroke();
     ctx.fillStyle = "#000";
-    ctx.font = "500 18px 'Noto Sans TC', sans-serif";
+    ctx.font = "500 18px 'ZevHeiTC-N Web', 'Noto Sans TC', sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(side === "left" ? "左" : "右", cur.x, cur.y + 6);
   });
@@ -734,7 +830,7 @@ function loop() {
 // 往左拖＝右手、往右拖＝左手（跟真的揮手方向一樣）
 let mouseHist = [];
 stage.addEventListener("pointermove", e => {
-  if (!running || e.buttons !== 1) { mouseHist = []; return; }
+  if (!running || e.buttons !== 1 || gameMode === "click") { mouseHist = []; return; }
   const sr = stage.getBoundingClientRect();
   const cur = { x: e.clientX - sr.left, y: e.clientY - sr.top, t: performance.now() };
   const prev = mouseHist[mouseHist.length - 1];
@@ -747,6 +843,26 @@ stage.addEventListener("pointermove", e => {
   if (Math.abs(vx) > CONFIG.SWING_SPEED && Math.abs(vx) > Math.abs(vy) * CONFIG.HORIZONTAL_RATIO &&
       cur.t - lastSwing[side] > CONFIG.SWING_COOLDOWN) {
     if (onSwing(side, mouseHist[0], cur, vx)) lastSwing[side] = cur.t;
+  }
+});
+
+/* ---------- 滑鼠點擊模式：點青蛙＝一巴掌，左右自動輪流 ---------- */
+stage.addEventListener("pointerdown", e => {
+  if (!running || gameMode !== "click" || e.button !== 0) return;
+  if (e.target.closest("button, a")) return;               // 點到「離開」等按鈕不算
+  if (performance.now() < busyUntil) return;               // 升階段演出中
+  const sr = stage.getBoundingClientRect();
+  const x = e.clientX - sr.left, y = e.clientY - sr.top;
+  const inRect = (r) => x >= r.x1 && x <= r.x2 && y >= r.y1 && y <= r.y2;
+
+  const r = frogRect();
+  if (inRect(r)) {
+    const side = nextClickSide;
+    nextClickSide = side === "left" ? "right" : "left";
+    const yNorm = clamp((y - r.raw.y1) / Math.max(1, r.raw.y2 - r.raw.y1), 0, 1);
+    registerHit(side, CONFIG.CLICK.POWER, yNorm);
+  } else if (CONFIG.MISS_ZONE_PADDING > 0 && inRect(frogRect(CONFIG.MISS_ZONE_PADDING))) {
+    registerMiss();                                        // 青蛙附近點空：斷連擊
   }
 });
 
@@ -795,14 +911,40 @@ const RANK_LABEL = { 1: "1st", 2: "2nd", 3: "3rd" };
 const PODIUM_H = { normal: { 1: 220, 2: 160, 3: 120 }, compact: { 1: 170, 2: 125, 3: 95 } };
 const DEPTH = 16;
 
-// 一個台子：SVG 畫正面、頂面、側面（viewBox 寬 100，高度依台子高度換算，立體深度固定 16px）
-function podiumBlock(h) {
+// 一個台子：SVG 畫正面、頂面、側面（viewBox 寬 100，高度依台子高度換算，立體深度固定 16px；三根同寬、尖角方形）
+// 顏色在 css/game.css：第 1 名淡藍、第 2 名淡粉、第 3 名淡綠
+function podiumBlock(h, rank) {
   const H = h + DEPTH, d = DEPTH, dx = 16;   // dx：寬度方向的深度（viewBox 單位，會跟著寬度縮放）
   return `<div class="pd-block"><svg aria-hidden="true" viewBox="0 0 100 ${H}" preserveAspectRatio="none">
 <polygon class="pd-front" points="0,${d} ${100 - dx},${d} ${100 - dx},${H} 0,${H}"></polygon>
 <polygon class="pd-top" points="0,${d} ${dx},0 100,0 ${100 - dx},${d}"></polygon>
 <polygon class="pd-side" points="${100 - dx},${d} 100,0 100,${h} ${100 - dx},${H}"></polygon>
 </svg><div class="pd-text"><p class="pd-rank"></p><p class="pd-score"></p></div></div>`;
+}
+
+// 頒獎台上的 3D 青蛙：每個頒獎台、每個名次建一次就留著（重畫名單時搬回去，不重建）
+const podiumFrogs = {};
+function podiumFrog(olId, rank, compact) {
+  const key = `${olId}-${rank}`;
+  if (!podiumFrogs[key]) {
+    const el = document.createElement("div");
+    el.className = "pd-frog pd-frog3d";
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", ["", "第一名：透明泡泡青蛙", "第二名：粉紅愛心青蛙", "第三名：腫臉青蛙"][rank]);
+    const frog = createFrogSlap(el, { ...decoFrogOpts, overscan: 1.6, cameraDist: 4.3 });
+    frog.setStage(CONFIG.PODIUM_STAGE[rank], true);
+    podiumFrogs[key] = { el, frog };
+  }
+  return podiumFrogs[key].el;
+}
+
+
+// 名字旁的小標籤：鏡頭／滑鼠
+function modeTag(r) {
+  const tag = document.createElement("span");
+  tag.className = `mode-tag mode-${r.mode}`;
+  tag.textContent = MODE_TEXT[r.mode];
+  return tag;
 }
 
 function renderPodium(ol, sorted, meId, compact) {
@@ -812,9 +954,13 @@ function renderPodium(ol, sorted, meId, compact) {
     const r = sorted[rank - 1];
     const li = document.createElement("li");
     li.className = `p${rank}` + (r && r.id === meId ? " is-me" : "");
-    li.innerHTML = `<img class="pd-frog" src="${CONFIG.PODIUM_FROG[rank]}" alt=""><p class="pd-name"></p><p class="pd-combo"></p>${podiumBlock(hs[rank])}`;
+    li.innerHTML = `<p class="pd-name"></p><p class="pd-combo"></p>${podiumBlock(hs[rank], rank)}`;
+    const frogEl = podiumFrog(ol.id, rank, compact);
+    frogEl.style.opacity = "";
+    li.prepend(frogEl);
     // 名字用 textContent 放，名字裡的符號不會被當成程式
     li.querySelector(".pd-name").textContent = r ? r.name + (r.id === meId ? "（你）" : "") : "等你上榜";
+    if (r) li.querySelector(".pd-name").appendChild(modeTag(r));
     li.querySelector(".pd-combo").textContent = r ? `最高連擊 ${r.maxCombo}` : " ";
     li.querySelector(".pd-rank").textContent = RANK_LABEL[rank] + (r && r.id === meId ? "　・　你" : "");
     li.querySelector(".pd-score").textContent = r ? fmt(r.score) : "-";
@@ -832,6 +978,7 @@ function renderList(ol, sorted, meId, last) {
     li.innerHTML = '<span class="r"></span><span class="n"></span><span class="c"></span><span class="s"></span>';
     li.querySelector(".r").textContent = String(rank).padStart(2, "0");
     li.querySelector(".n").textContent = r.name + (r.id === meId ? "（你）" : "");
+    li.querySelector(".n").appendChild(modeTag(r));
     li.querySelector(".c").textContent = `連擊 ${r.maxCombo}`;
     li.querySelector(".s").textContent = fmt(r.score);
     ol.appendChild(li);
@@ -978,14 +1125,14 @@ async function startGame() {
   startBtn.disabled = true;
   startBtn.textContent = "載入中…";
 
-  if (!handLandmarker && !MOUSE_TEST && !cameraFailed) {
+  if (gameMode === "camera" && !handLandmarker && !MOUSE_TEST && !cameraFailed) {
     try {
       await initTracking();
     } catch (err) {
       console.error(err);
       cameraFailed = true;                      // 再按一次就直接用滑鼠玩
       setView("lobby");
-      nameHint.textContent = "鏡頭開不了：請允許鏡頭權限，並用 localhost 或 https 開啟。再按一次可以先用滑鼠玩（按住快速橫向拖過青蛙）。";
+      nameHint.textContent = "鏡頭開不了：請允許鏡頭權限，並用 localhost 或 https 開啟；或改選上面的「滑鼠點擊」模式。";
       startBtn.disabled = false;
       startBtn.textContent = "進入遊戲 →";
       return;
@@ -993,8 +1140,15 @@ async function startGame() {
   }
 
   const id = ++roundId;
+  // 這一局的模式：滑鼠模式不放鏡頭畫面當背景，改用 #stage 的底色
+  stage.dataset.mode = gameMode;
+  frog.params.background = gameMode === "click" ? "none" : "video";
+  frog.applyParams();
+  nextClickSide = CONFIG.CLICK.FIRST_SIDE;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   score = 0; hits = 0; combo = 0; maxCombo = 0;
   busyUntil = 0;
+  morphing = false;
   lastHitPos = null;
   resetFrog();
   timeLeft = CONFIG.GAME_SECONDS;
@@ -1011,9 +1165,12 @@ async function startGame() {
 
   if (!(await runStartCountdown(id))) return;
   running = true;
+  if (L2_TEST) { endGame(); return; }                                                 // 測試用：直接進第二關
+  if (STAGE4_TEST) { score = CONFIG.STAGE4_AT; setScoreNow(score); setFrogStage(4); }   // 測試用
 
   clearInterval(countdownTimer);
   countdownTimer = setInterval(() => {
+    if (morphing) return;                       // 變身中倒數暫停
     timeLeft--;
     timeEl.textContent = timeLeft;
 
@@ -1030,6 +1187,7 @@ async function startGame() {
 function quitGame() {
   roundId++;
   running = false;
+  morphing = false;
   clearInterval(countdownTimer);
   breakCombo(false);
   resetFrog();
@@ -1037,15 +1195,15 @@ function quitGame() {
 }
 exitBtn.addEventListener("click", quitGame);
 
-// 結算頁進場：大分數往上滾、萊姆綠底由左刷上，四格數據依序跳出
+// 結算頁進場：3D 大分數往上滾，四格數據依序跳出
+let resultScore = 0;                            // 結算頁顯示的總分（第一關＋第二關）
 function playResultIntro() {
   const scoreSpan = $("resScore");
-  countUp(scoreSpan, score, 300, 1400);
-  countUp($("resHits"), hits, 900, 700, " 次");
-  countUp($("resCombo"), maxCombo, 1000, 700);
+  countUp(scoreSpan, resultScore, 300, 1400);
+  countUp($("resHits"), l1.hits, 900, 700, " 次");
+  countUp($("resCombo"), l1.maxCombo, 1000, 700);
+  resScore3d.play(resultScore, 300, 1400);            // 3D 數字一起跳動累加
   if (reduceMotion) return;
-  scoreSpan.animate([{ backgroundSize: "0% 100%" }, { backgroundSize: "100% 100%" }],
-                    { duration: 700, delay: 1500, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
   [...$("resStats").children].forEach((cell, i) => cell.animate(
     [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }],
     { duration: 450, delay: 700 + i * 120, easing: "ease-out", fill: "backwards" }));
@@ -1054,6 +1212,7 @@ function playResultIntro() {
 // 結算頁的 3D 青蛙：變成這一局最後的階段，左右各留一個掌痕（停一下再慢慢彈回）
 function setResultFrog(n) {
   resFrog.resetGame();
+  resScore3d.setStage(n);                       // 3D 分數的玻璃跟著青蛙的階段變
   if (n >= 2) resFrog.setStage(n);
   const hold = resFrog.params.holdTime;
   resFrog.params.holdTime = 1.6;
@@ -1067,32 +1226,62 @@ function recommend(s) {
   return [...CONFIG.PRODUCTS].sort((a, b) => b.minScore - a.minScore).find(p => s >= p.minScore) || CONFIG.PRODUCTS[0];
 }
 
+// 第一關結束 → 進第二關（康康舞曲）；第二關打完才出結算
+let l1 = null;                                  // 第一關的成績
 function endGame() {
   running = false;
   timeEl.parentElement.classList.remove("urgent");
   clearInterval(countdownTimer);
   breakCombo(false);
+  l1 = { score, hits, maxCombo, stage: frogStage };
+  if (SKIP_L2) { showResult(null); return; }
+  setView("cancan");
+  cancan.start();
+}
 
+// 兩關都打完：記錄成績、顯示結算頁（l2＝第二關的成績；null＝沒玩第二關）
+function showResult(l2) {
+  const total = l1.score + (l2 ? l2.score : 0);
+  resultScore = total;
   // 記錄這一場的成績（先存本機，有設定線上資料庫的話再補傳）
   const record = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    name: playerName, score, hits, maxCombo, stage: frogStage, t: Date.now()
+    name: playerName, score: total, hits: l1.hits, maxCombo: l1.maxCombo, stage: l1.stage, mode: gameMode, t: Date.now(),
+    l1Score: l1.score,
+    l2: l2 ? { score: l2.score, perfect: l2.perfect, good: l2.good, miss: l2.miss, wrong: l2.wrong, extra: l2.extra,
+               maxCombo: l2.maxCombo, total: l2.total, meanAbsMs: l2.meanAbsMs,
+               byType: Object.fromEntries(Object.entries(l2.byType).map(([k, v]) => [k, [v.hit, v.total]])) } : null
   };
   const local = addScore(record);
   currentResult = record.id;
 
   // 結算頁
   $("resName").textContent = playerName;
-  $("resStage").textContent = STAGE_TEXT[frogStage];
-  const p = recommend(score);
+  $("resStage").textContent = STAGE_TEXT[l1.stage];
+  const p = recommend(total);
   $("recoName").textContent = p.name;
   $("recoDesc").textContent = p.desc;
-  $("recoLink").href = p.url;
+  const reco = $("recoLink");
+  reco.href = p.url;
+  {
+    const label = p.label || "去商店看看 ↗";
+    const m = label.match(/^(.*?)\s*([↗→←↓])$/);   // 結尾有箭頭：包成 span，滑鼠移入時箭頭滑入
+    reco.textContent = m ? m[1] + " " : label;
+    if (m) {
+      const a = document.createElement("span");
+      a.className = "hover-arrow " + ({ "↗": "ha-up-right", "→": "ha-right", "←": "ha-left", "↓": "ha-down" })[m[2]];
+      a.setAttribute("aria-hidden", "true");
+      a.textContent = m[2];
+      reco.append(a);
+    }
+  }
+  if (p.newTab) { reco.target = "_blank"; reco.rel = "noopener noreferrer"; }   // 外部網站另開分頁
+  else { reco.removeAttribute("target"); reco.removeAttribute("rel"); }
   renderResultBoard(local, record.id, true);
 
   setView("result");
   playResultIntro();
-  setResultFrog(frogStage);
+  setResultFrog(l1.stage);
   startAutoReturn();
 
   // 在背景同步線上榜單；回來時如果還停在這一場的結算頁，就更新名次
@@ -1101,6 +1290,23 @@ function endGame() {
     renderResultBoard(list, record.id, false);
   });
 }
+
+/* ---------- 大廳：選遊玩模式（說明文字跟著換） ---------- */
+function applyModeCopy() {
+  const c = MODE_COPY[gameMode];
+  $("gameDesc").textContent = c.desc;
+  $("step2Title").textContent = c.step2[0];
+  $("step2Sub").textContent = c.step2[1];
+  document.querySelectorAll('input[name="playMode"]').forEach(r => { r.checked = r.value === gameMode; });
+}
+document.querySelectorAll('input[name="playMode"]').forEach(r => r.addEventListener("change", () => {
+  if (!r.checked) return;
+  gameMode = r.value === "click" ? "click" : "camera";
+  try { localStorage.setItem(MODE_KEY, gameMode); } catch (e) { /* 存不了就只記在這次 */ }
+  nameHint.textContent = "";
+  applyModeCopy();
+}));
+applyModeCopy();
 
 /* ---------- 啟動 ---------- */
 applyStageTint();

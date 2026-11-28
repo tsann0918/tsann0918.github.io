@@ -5,7 +5,7 @@
 import * as THREE from "three";
 
 export const G = {
-  base: { c: [0, 0, 0], r: [87, 69, 48] },                          // 頭：橢圓球
+  base: { c: [0, 0, 0], r: [87, 69, 75] },                          // 頭：橢圓球（前後半徑 75＝加厚版，跟商店、不累不累丸的青蛙一樣飽滿；原本 48）
   bumps: [{ c: [-40, 51, 6], r: 32 }, { c: [40, 51, 6], r: 32 }],  // 眼睛凸起
   smooth: 12,                                                        // 融合圓滑度
   pearls: [{ c: [-40, 61, 28], r: 12 }, { c: [40, 61, 28], r: 12 }],// 眼珠
@@ -57,11 +57,42 @@ export function buildHeadGeometry(widthSeg = 96, heightSeg = 68, inset = 0) {
   return g;
 }
 
+
+// 兩端是圓頭（半球）的細管：嘴巴、表情線條用。截面 24 邊才夠圓；兩端封起來，從旁邊看不會是空心的
+function capTubeGeo(THREE, curve, seg, r, radial = 24) {
+  const parts = [new THREE.TubeGeometry(curve, seg, r, radial, false)];
+  const half = Math.max(6, radial >> 2);
+  for (const [t, sgn] of [[0, -1], [1, 1]]) {
+    const cap = new THREE.SphereGeometry(r, radial, half, 0, Math.PI * 2, 0, Math.PI / 2);   // 上半球（朝 +y）
+    const dir = curve.getTangentAt(t).multiplyScalar(sgn).normalize();                         // 轉成朝管子外面
+    cap.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir));
+    const p = curve.getPointAt(t);
+    cap.translate(p.x, p.y, p.z);
+    parts.push(cap);
+  }
+  // 合成一個幾何（自己合，不用另外載入 BufferGeometryUtils）
+  let nv = 0, ni = 0;
+  for (const g of parts) { nv += g.attributes.position.count; ni += g.index.count; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint32Array(ni);
+  let ov = 0, oi = 0;
+  for (const g of parts) {
+    pos.set(g.attributes.position.array, ov * 3); nor.set(g.attributes.normal.array, ov * 3); uv.set(g.attributes.uv.array, ov * 2);
+    const a = g.index.array; for (let k = 0; k < a.length; k++) idx[oi + k] = a[k] + ov;
+    ov += g.attributes.position.count; oi += a.length; g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  out.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  out.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  return out;
+}
+
 // 嘴巴：沿著臉的表面
-function surfaceZ(x, y) { for (let z = 70; z > -70; z -= 0.25) if (sdHead(x, y, z) < 0) return z; return 0; }
+function surfaceZ(x, y) { for (let z = 100; z > -100; z -= 0.25) if (sdHead(x, y, z) < 0) return z; return 0; }   // 從臉的最前面往內找（加厚後臉最前面在 75）
 export function buildMouth() {
   const pts = G.mouth.map(([x, y]) => new THREE.Vector3(x / 100, y / 100, (surfaceZ(x, y) + G.mouthR * 0.4) / 100));
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0.3), 48, G.mouthR / 100, 8);
+  return capTubeGeo(THREE, new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0.3), 64, G.mouthR / 100);   // 圓管＋兩端圓頭
 }
 
 // 菲涅耳亮邊材質（疊在玻璃上，邊緣越斜越亮）

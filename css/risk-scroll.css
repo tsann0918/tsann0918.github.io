@@ -12,8 +12,8 @@
   --ink-600: #5f5f5f;
   --gray-100: #edebeb;
   --white: #fff;
-  --font-tc: "Noto Sans TC", sans-serif;
-  --pad: 48px;
+  --font-tc: "ZevHeiTC-N Web", "Noto Sans TC", sans-serif;
+  --pad: 64px;   /* 左右邊距：跟導覽列對齊 */
 }
 
 /* 只作用在這個區塊，不影響網站其他地方 */

@@ -4,7 +4,7 @@
      ⚠ 密碼寫在前端程式裡，懂程式的人看得到；只能擋一般玩家，不是真的加密
    - 統計數字、全部成績表（點欄位排序）、匯出 CSV、清除紀錄
    ========================================================= */
-import { fmt, STAGE_TEXT, loadScores, saveScores, sortScores, syncAndLoad, isOnline, statusText, exportCSV } from './slapScores.js';
+import { fmt, STAGE_TEXT, MODE_TEXT, loadScores, saveScores, sortScores, syncAndLoad, isOnline, statusText, exportCSV } from './slapScores.js';
 
 const PASSWORD = "0918";
 const UNLOCK_KEY = "frogSlap3d.dataUnlocked";   // 這次開啟瀏覽器期間記住已解鎖（關掉分頁就要重新輸入）
@@ -80,6 +80,7 @@ function render() {
   $("stBest").textContent = fmt(best);
   $("stStage2").textContent = `${fmt(list.filter(r => r.stage >= 2).length)} 場`;
   $("stStage3").textContent = `${fmt(list.filter(r => r.stage >= 3).length)} 場`;
+  $("stStage4").textContent = `${fmt(list.filter(r => r.stage >= 4).length)} 場`;
 
   // 名次永遠照分數排；表格順序照目前選的欄位
   const rankOf = new Map(sortScores(list).map((r, i) => [r.id, i + 1]));
@@ -96,6 +97,7 @@ function render() {
     const cells = [
       ["rank", String(rankOf.get(r.id)).padStart(2, "0")],
       ["", r.name],                             // textContent 放名字，名字裡的符號不會被當成程式
+      ["", MODE_TEXT[r.mode]],                  // 遊玩模式：鏡頭／滑鼠
       ["num score", fmt(r.score)],
       ["num", r.hits],
       ["num", r.maxCombo],

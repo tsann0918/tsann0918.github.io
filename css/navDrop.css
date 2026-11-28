@@ -1,0 +1,89 @@
+/* ===== 導覽列「詳細資訊」下拉選單（每一頁都用；js/navDrop.js 處理觸控／鍵盤） ===== */
+.nav-drop {
+  position: relative;
+  z-index: 100;
+  display: flex;              /* 不留行高空隙：按鈕跟旁邊的連結對齊 */
+  align-items: center;
+}
+/* 按鈕長得跟導覽列其他選項一樣 */
+.nav-drop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  line-height: inherit;
+  font-size: var(--fs-14, 14px);
+  letter-spacing: var(--ls-ui, 0.04em);
+  color: var(--ink-600, #555);
+  white-space: nowrap;        /* 不要斷成兩行 */
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.nav-drop:hover .nav-drop-btn,
+.nav-drop.is-open .nav-drop-btn,
+.nav-drop-btn[data-current="true"] {
+  color: var(--ink-900, #111);
+}
+/* 線條風格頁面（theme-line）：跟其他選項一樣，hover／目前頁面底下長一條線 */
+.theme-line .nav-drop-btn { position: relative; }
+.theme-line .nav-drop-btn::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1px;
+  background: var(--ink-900, #111);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s ease;
+}
+.theme-line .nav-drop:hover .nav-drop-btn::after,
+.theme-line .nav-drop.is-open .nav-drop-btn::after,
+.theme-line .nav-drop-btn[data-current="true"]::after {
+  transform: scaleX(1);
+}
+
+/* 選單：白底、1px 黑框的小方塊；上面留一段透明的「橋」，滑鼠往下移不會斷掉 */
+.nav-drop-menu {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  min-width: 120px;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -4px);
+  transition: opacity 0.18s, transform 0.18s, visibility 0.18s;
+}
+.nav-drop:hover .nav-drop-menu,
+.nav-drop:focus-within .nav-drop-menu,
+.nav-drop.is-open .nav-drop-menu {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+.nav-drop-menu a {
+  display: block;
+  padding: 10px 20px;
+  border: 1px solid var(--ink-900, #111);
+  border-top-width: 0;
+  background: var(--white, #fff);
+  font-size: var(--fs-14, 14px);
+  letter-spacing: var(--ls-ui, 0.04em);
+  color: var(--ink-900, #111);
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+.nav-drop-menu a:first-child { border-top-width: 1px; }
+.nav-drop-menu a:hover,
+.nav-drop-menu a[aria-current="page"] {
+  background: var(--lime-50, #f4ffe0);
+}
+/* 選單裡的連結不要套導覽列的底線效果 */
+.theme-line .nav-drop-menu a::after { display: none; }

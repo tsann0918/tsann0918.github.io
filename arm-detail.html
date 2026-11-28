@@ -13,12 +13,15 @@
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500&family=Post+No+Bills+Colombo&display=swap"
       rel="stylesheet"
     />
+    <!-- 網站字型：宙黑體 ZevHeiTC-N（OFL 授權，檔案在 fonts/） -->
+    <link rel="stylesheet" href="css/zevheitc_n.css" />
     <link rel="stylesheet" href="css/style.css" />
     <link rel="stylesheet" href="css/detail.css" />
     <!-- 全站共用樣式（跟首頁同一套）＋詳細頁換裝 -->
     <link rel="stylesheet" href="css/base.css" />
     <link rel="stylesheet" href="css/detail-theme.css" />
-  </head>
+    <link rel="stylesheet" href="css/navDrop.css" />
+</head>
   <body class="theme-line">
     <!-- 導覽列 -->
     <header class="nav">
@@ -26,10 +29,20 @@
         <span class="logo-line1"><span class="logo-name">FROGet</span></span>
       </a>
       <nav class="menu">
-        <a href="ask.html">問答</a>
-        <a href="shop.html">商店</a>
+        <a href="about.html">關於我們</a>
+        <a href="store.html">商店</a>
         <a href="game.html">解壓遊戲</a>
-        <a href="pill.html">不累不累丸</a>
+        <!-- 詳細資訊：滑鼠移上去（手機點一下）出現下拉選單（js/navDrop.js） -->
+        <div class="nav-drop">
+          <button class="nav-drop-btn" type="button" aria-haspopup="true" aria-expanded="false" data-current="true">
+            詳細資訊
+          </button>
+          <div class="nav-drop-menu">
+            <a href="eye-detail.html">眼睛</a>
+            <a href="organ-detail.html">內臟</a>
+            <a href="arm-detail.html" aria-current="page">手臂</a>
+          </div>
+        </div>
         <a class="cart-button" href="#"
           >購物車 (<span id="cart-count">0</span>)</a
         >
@@ -90,7 +103,7 @@
                 <button class="quick-card" type="button" data-goto="causes">
                   <span class="quick-top"
                     ><span class="quick-eyebrow">可能原因</span
-                    ><span class="quick-more">看更多 →</span></span
+                    ><span class="quick-more">看更多 <span class="hover-arrow ha-right" aria-hidden="true">→</span></span></span
                   >
                   <span class="quick-title"
                     >長時間使用滑鼠、鍵盤，手腕反覆活動</span
@@ -99,7 +112,7 @@
                 <button class="quick-card" type="button" data-goto="relief">
                   <span class="quick-top"
                     ><span class="quick-eyebrow">最快的舒緩</span
-                    ><span class="quick-more">看更多 →</span></span
+                    ><span class="quick-more">看更多 <span class="hover-arrow ha-right" aria-hidden="true">→</span></span></span
                   >
                   <span class="quick-title">暫停操作</span>
                 </button>
@@ -232,14 +245,14 @@
                 <button class="quick-card" type="button" data-goto="causes">
                   <span class="quick-top"
                     ><span class="quick-eyebrow">可能原因</span
-                    ><span class="quick-more">看更多 →</span></span
+                    ><span class="quick-more">看更多 <span class="hover-arrow ha-right" aria-hidden="true">→</span></span></span
                   >
                   <span class="quick-title">長時間重複點擊、拖曳滑鼠</span>
                 </button>
                 <button class="quick-card" type="button" data-goto="relief">
                   <span class="quick-top"
                     ><span class="quick-eyebrow">最快的舒緩</span
-                    ><span class="quick-more">看更多 →</span></span
+                    ><span class="quick-more">看更多 <span class="hover-arrow ha-right" aria-hidden="true">→</span></span></span
                   >
                   <span class="quick-title">停止重複操作</span>
                 </button>
@@ -372,14 +385,14 @@
                 <button class="quick-card" type="button" data-goto="causes">
                   <span class="quick-top"
                     ><span class="quick-eyebrow">可能原因</span
-                    ><span class="quick-more">看更多 →</span></span
+                    ><span class="quick-more">看更多 <span class="hover-arrow ha-right" aria-hidden="true">→</span></span></span
                   >
                   <span class="quick-title">長時間重複使用手指及手腕</span>
                 </button>
                 <button class="quick-card" type="button" data-goto="relief">
                   <span class="quick-top"
                     ><span class="quick-eyebrow">最快的舒緩</span
-                    ><span class="quick-more">看更多 →</span></span
+                    ><span class="quick-more">看更多 <span class="hover-arrow ha-right" aria-hidden="true">→</span></span></span
                   >
                   <span class="quick-title">減少活動</span>
                 </button>
@@ -514,14 +527,14 @@
                 <button class="quick-card" type="button" data-goto="causes">
                   <span class="quick-top"
                     ><span class="quick-eyebrow">可能原因</span
-                    ><span class="quick-more">看更多 →</span></span
+                    ><span class="quick-more">看更多 <span class="hover-arrow ha-right" aria-hidden="true">→</span></span></span
                   >
                   <span class="quick-title">長時間低頭盯著螢幕</span>
                 </button>
                 <button class="quick-card" type="button" data-goto="relief">
                   <span class="quick-top"
                     ><span class="quick-eyebrow">最快的舒緩</span
-                    ><span class="quick-more">看更多 →</span></span
+                    ><span class="quick-more">看更多 <span class="hover-arrow ha-right" aria-hidden="true">→</span></span></span
                   >
                   <span class="quick-title">起身活動</span>
                 </button>
@@ -658,7 +671,7 @@
                 <button class="quick-card" type="button" data-goto="causes">
                   <span class="quick-top"
                     ><span class="quick-eyebrow">可能原因</span
-                    ><span class="quick-more">看更多 →</span></span
+                    ><span class="quick-more">看更多 <span class="hover-arrow ha-right" aria-hidden="true">→</span></span></span
                   >
                   <span class="quick-title"
                     >長時間使用滑鼠，反覆活動前臂肌肉</span
@@ -667,7 +680,7 @@
                 <button class="quick-card" type="button" data-goto="relief">
                   <span class="quick-top"
                     ><span class="quick-eyebrow">最快的舒緩</span
-                    ><span class="quick-more">看更多 →</span></span
+                    ><span class="quick-more">看更多 <span class="hover-arrow ha-right" aria-hidden="true">→</span></span></span
                   >
                   <span class="quick-title">暫停工作</span>
                 </button>
@@ -816,9 +829,8 @@
           <div>
             <p class="t-label">網站</p>
             <a href="index.html">首頁</a>
-            <a href="ask.html">問答</a>
-            <a href="shop.html">商店</a>
-            <a href="pill.html">不累不累丸</a>
+            <a href="store.html">商店</a>
+            <a href="about.html">關於我們</a>
           </div>
         </nav>
       </div>

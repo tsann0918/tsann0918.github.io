@@ -10,6 +10,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createCapsuleKit } from './storeCapsule.js';          // 階段 4：泡泡裡的不累不累丸（跟商店頁同一顆）
+import { createFrogHeadGlass } from './frogHeadGlass.js';      // 階段 4：藥丸下殼裡的青蛙核心
 
 export const SLAP_DEFAULTS = {
   // 外觀
@@ -58,21 +60,69 @@ export const SLAP_DEFAULTS = {
   shiver: 0.245,          // 階段 3 被打：上下伸縮顫抖的幅度
   shiverFreq: 8,          // 顫抖快慢（每秒幾下）
   shiverDamp: 0.08,       // 顫抖停下來的速度（越小抖越久）
+  // 階段 4「完全不會累」：透明泡泡＋裡面一顆不累不累丸＋星星眼，被打會從整隻青蛙往外發出三層光暈
+  stage4At: 9000,         // 分數到這裡 → 階段 4（外部遊戲自己決定，這是模組自己玩時用）
+  starStyle: 'gradient',  // 星星眼：'gradient'＝綠→藍→粉三色漸層星（定案）／'lime'＝螢光綠立體星（會閃）
+  starColor: '#c8fa6e',
+  haloColors: ['#c8fa6e', '#00daff', '#ffbad1'],   // 被打時往外的三層光暈（由內到外）
+  bubbleIrid: 0.35,       // 泡泡本身的彩虹虹彩（調低，讓下面四色比例的邊光當主色）
+  // 泡泡邊光的四色比例（綠 #c8fa6e、桃紅 #ff5391、淡粉 #ffbad1、藍 #00daff 各占多少；越大那個顏色越多）
+  bubblePalette: [0.4, 1.0, 1.0, 0.35],
+  pill: true,             // 泡泡裡放不累不累丸
+  bubbleSolid: false,     // 放在白底網頁上的青蛙用：泡泡改成比較不透明、會發白光（透明玻璃在白底上會透出黑色）；標準色邊光改成一般疊色，白底上才看得到
+  overscan: 1,            // 3D 畫布比容器大幾倍（往四周多畫一圈，打擊光環、光暈才不會被容器邊緣切掉；青蛙大小不變）
   // 給外部遊戲用（例如網站的 game.html）
   external: false,        // true＝計分、計時、升階段都交給外部，這個模組只負責青蛙的畫面和反應
   video: null,            // background 設成 'video' 時，傳入 <video>：鏡頭畫面放在青蛙後面，玻璃會折射出玩家
   cameraLift: 0,          // 鏡頭往上抬多少（青蛙在畫面上就往下移）
   cameraDist: 6.2,        // 鏡頭離青蛙多遠（越小青蛙越大）
   lookAtPointer: false,   // 青蛙轉頭看滑鼠（網頁上的裝飾青蛙用）
+  // 升階段的「變身」：頭往上拉長＋像陀螺一樣高速旋轉，轉最快時換成新樣子，停下來壓扁彈回
+  morphTime: 1.6,         // 整段幾秒
+  morphTurns: 10,         // 總共轉幾圈（停下來剛好面向正面）
+  morphStretch: 1.6,      // 往上拉長到幾倍高
+  morphLines: 0,          // 旋轉時周圍的速度線條數（0＝不要線）
+  morphBounce: 0.45,      // 停下來時「砰」壓扁再回彈的幅度
 };
-export const STAGE_NAMES = ['', '正常', '腫起來了', '被打到好開心'];
+export const STAGE_NAMES = ['', '正常', '腫起來了', '被打到好開心', '完全不會累'];
+
+
+// 兩端是圓頭（半球）的細管：嘴巴、表情線條用。截面 24 邊才夠圓；兩端封起來，從旁邊看不會是空心的
+function capTubeGeo(THREE, curve, seg, r, radial = 24) {
+  const parts = [new THREE.TubeGeometry(curve, seg, r, radial, false)];
+  const half = Math.max(6, radial >> 2);
+  for (const [t, sgn] of [[0, -1], [1, 1]]) {
+    const cap = new THREE.SphereGeometry(r, radial, half, 0, Math.PI * 2, 0, Math.PI / 2);   // 上半球（朝 +y）
+    const dir = curve.getTangentAt(t).multiplyScalar(sgn).normalize();                         // 轉成朝管子外面
+    cap.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir));
+    const p = curve.getPointAt(t);
+    cap.translate(p.x, p.y, p.z);
+    parts.push(cap);
+  }
+  // 合成一個幾何（自己合，不用另外載入 BufferGeometryUtils）
+  let nv = 0, ni = 0;
+  for (const g of parts) { nv += g.attributes.position.count; ni += g.index.count; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint32Array(ni);
+  let ov = 0, oi = 0;
+  for (const g of parts) {
+    pos.set(g.attributes.position.array, ov * 3); nor.set(g.attributes.normal.array, ov * 3); uv.set(g.attributes.uv.array, ov * 2);
+    const a = g.index.array; for (let k = 0; k < a.length; k++) idx[oi + k] = a[k] + ov;
+    ov += g.attributes.position.count; oi += a.length; g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  out.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  out.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  return out;
+}
 
 export function createFrogSlap(container, opt = {}) {
   const P = { ...SLAP_DEFAULTS, ...opt };
 
   // ---------- 幾何（與青蛙頭三視圖相同；單位＝原圖示像素，最後 ÷100）----------
   const G = {
-    base: { c: [0, 0, 0], r: [87, 69, 48] },
+    base: { c: [0, 0, 0], r: [87, 69, 75] },      // 前後半徑 75＝加厚版（跟商店、不累不累丸的青蛙一樣飽滿；原本 48）
     bumps: [{ c: [-40, 51, 6], r: 32 }, { c: [40, 51, 6], r: 32 }],
     smooth: 12,
     pearls: [{ c: [-40, 61, 28], r: 12 }, { c: [40, 61, 28], r: 12 }],
@@ -107,6 +157,14 @@ export function createFrogSlap(container, opt = {}) {
     const tt = (a + b) / 2;
     return new THREE.Vector3((O[0] + dx * tt) / 100, (O[1] + dy * tt) / 100, (O[2] + dz * tt) / 100);
   }
+  // 臉頰上的點：用「原本扁版青蛙」（前後半徑 48）的角度算出臉上的左右、上下位置，再貼到現在的臉表面
+  // 加厚後如果直接用同樣角度往外找，會打到側面；這樣掌痕、腫起來的臉頰才會跟原本一樣在臉頰正面
+  const REF_R = [87, 69, 48];
+  function onFace(dx, dy, dz, O = [0, 2, 0]) {
+    const t = 1 / Math.hypot(dx / REF_R[0], dy / REF_R[1], dz / REF_R[2]);   // 原本扁版臉的表面
+    const x = O[0] + dx * t, y = O[1] + dy * t;
+    return new THREE.Vector3(x / 100, y / 100, surfaceZ(x, y) / 100);
+  }
   function buildHeadGeometry() {
     let g = new THREE.SphereGeometry(1, 240, 170);
     const p = g.attributes.position;
@@ -119,11 +177,11 @@ export function createFrogSlap(container, opt = {}) {
     g.computeVertexNormals();
     return g;
   }
-  function surfaceZ(x, y) { for (let z = 70; z > -70; z -= 0.25) if (sdHead(x, y, z) < 0) return z; return 0; }
+  function surfaceZ(x, y) { for (let z = 100; z > -100; z -= 0.25) if (sdHead(x, y, z) < 0) return z; return 0; }   // 從臉的最前面往內找（加厚後臉最前面在 75）
   // 沿著臉表面的細管（嘴巴、痛的表情都用它）
   function surfaceTube(pts2d, r, lift = 0.4, tension = 0.3, seg = 80) {
     const pts = pts2d.map(([x, y]) => new THREE.Vector3(x / 100, y / 100, (surfaceZ(x, y) + r * lift) / 100));
-    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', tension), seg, r / 100, 12);
+    return capTubeGeo(THREE, new THREE.CatmullRomCurve3(pts, false, 'catmullrom', tension), seg, r / 100);   // 圓管＋兩端圓頭
   }
 
   // ---------- 場景 ----------
@@ -133,12 +191,21 @@ export function createFrogSlap(container, opt = {}) {
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;   // Neutral 保留螢光綠的飽和度
   container.appendChild(renderer.domElement);
   renderer.domElement.style.touchAction = 'none';
+  // 畫布比容器大：畫布置中蓋在容器上，不接滑鼠（滑鼠改由容器接），青蛙還是在容器的範圍裡
+  const OS = Math.max(1, P.overscan || 1);
+  const hitEl = OS > 1 ? container : renderer.domElement;
+  if (OS > 1) {
+    if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
+    Object.assign(renderer.domElement.style, { position: 'absolute', pointerEvents: 'none' });
+    container.style.touchAction = 'none';
+  }
   const scene = new THREE.Scene();
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture;
   const key = new THREE.DirectionalLight('#ffffff', 2.2); key.position.set(-1.5, 2.5, 2.5); scene.add(key);
   const fill = new THREE.DirectionalLight('#dfe9ff', 0.8); fill.position.set(2, -0.5, 1.5); scene.add(fill);
 
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  // 畫布放大 OS 倍時，視角也放大，青蛙在畫面上的大小才不變
+  const camera = new THREE.PerspectiveCamera(2 * THREE.MathUtils.radToDeg(Math.atan(OS * Math.tan(THREE.MathUtils.degToRad(15)))), 1, 0.1, 50);
   const CAM0 = new THREE.Vector3(0, 0.25 + P.cameraLift, P.cameraDist), TGT0 = new THREE.Vector3(0, 0.1 + P.cameraLift, 0);
   camera.position.copy(CAM0);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -147,7 +214,8 @@ export function createFrogSlap(container, opt = {}) {
   controls.update();
   function resize() {
     const w = container.clientWidth || 1, h = container.clientHeight || 1;
-    camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h);
+    camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w * OS, h * OS);
+    if (OS > 1) { renderer.domElement.style.left = `${-(OS - 1) / 2 * w}px`; renderer.domElement.style.top = `${-(OS - 1) / 2 * h}px`; }
   }
   resize(); const ro = new ResizeObserver(resize); ro.observe(container);
 
@@ -198,7 +266,7 @@ export function createFrogSlap(container, opt = {}) {
   const swellW = new Float32Array(VCOUNT);
   {
     const cheeks = [-1, 1].map((sd) => { const az = 58 * Math.PI / 180, el = -14 * Math.PI / 180;
-      const c = surfaceAlong(sd * Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el), [0, 2, 0]); return { c, n: gradAt(c.x, c.y, c.z) }; });
+      const c = onFace(sd * Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); return { c, n: gradAt(c.x, c.y, c.z) }; });
     for (let i = 0; i < VCOUNT; i++) {
       let w = 0;
       for (const { c, n } of cheeks) {
@@ -277,16 +345,112 @@ export function createFrogSlap(container, opt = {}) {
     m.position.copy(a); m.lookAt(a.clone().add(gradAt(a.x, a.y, a.z))); m.scale.setScalar(0.15);
     m.userData.base = a.clone(); m.userData.anchor = a.clone(); m.visible = false; body.add(m); return m;
   });
-  const anchored = [...pearls, ...hearts];   // 眼珠＋愛心：整顆跟著凹痕移動
+  // 階段 4：星星眼睛（兩種樣式都做好，依 P.starStyle 顯示其中一種）
+  const starGeo = (() => {
+    const sh = new THREE.Shape(), R1 = 1, R2 = 0.46;
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? R2 : R1;
+      const x = Math.cos(a) * r, y = Math.sin(a) * r;
+      if (i === 0) sh.moveTo(x, y); else sh.lineTo(x, y);
+    }
+    sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.14, bevelSegments: 5, curveSegments: 12 });
+    g.center();
+    // 三色漸層用：依離中心的距離上色（中心綠 → 中間藍 → 外圍粉）
+    const pos = g.attributes.position, col = new Float32Array(pos.count * 3), cs = P.haloColors.map((h) => new THREE.Color(h)), c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const d = Math.min(1, Math.hypot(pos.getX(i), pos.getY(i)) / 1.05) * 2;
+      if (d < 1) c.copy(cs[0]).lerp(cs[1], d); else c.copy(cs[1]).lerp(cs[2], d - 1);
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return g;
+  })();
+  const starMats = {
+    lime: new THREE.MeshPhysicalMaterial({ color: new THREE.Color(P.starColor), roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05,
+      emissive: new THREE.Color(P.starColor), emissiveIntensity: 0.55 }),
+    gradient: new THREE.MeshPhysicalMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05,
+      emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.12 }),
+  };
+  const stars = G.pearls.map((p, i) => {
+    const m = new THREE.Mesh(starGeo, starMats.lime);
+    const a = new THREE.Vector3(p.c[0] / 100, p.c[1] / 100, (surfaceZ(p.c[0], p.c[1]) + 4) / 100);
+    m.position.copy(a); m.lookAt(a.clone().add(gradAt(a.x, a.y, a.z)));
+    m.userData.base = a.clone(); m.userData.anchor = a.clone(); m.userData.q0 = m.quaternion.clone(); m.userData.spin = i ? -1 : 1;
+    m.visible = false; body.add(m); return m;
+  });
+
+  // 階段 4：泡泡裡的不累不累丸（外殼完整＋糖果＋下殼的青蛙核心），跟商店頁同一套模型
+  // 這幾個模型的顏色是照「不做色彩轉換」調的，建立時先暫停色彩管理，顏色才會跟商店頁一樣
+  let capKit = null, pill = null, pillCore = null;
+  if (P.pill) {
+    const cm = THREE.ColorManagement.enabled; THREE.ColorManagement.enabled = false;
+    capKit = createCapsuleKit(THREE);
+    pill = new THREE.Group();
+    const cap = capKit.make(8); cap.scale.setScalar(0.27); pill.add(cap);
+    // 跟商店頁一樣：拿掉擋在青蛙核心正前方的那顆糖果
+    const beads = cap.children[1] ? cap.children[1].children : [];
+    const front = beads.find((b) => b.userData.home && Math.abs(b.userData.home.x - 0.11) < 0.01 && Math.abs(b.userData.home.z - 0.35) < 0.01);
+    if (front) front.parent.remove(front);
+    const coreFrog = createFrogHeadGlass(THREE, { width: 0.6, tint: '#b6f04f', bodyA: 0.95, edgeA: 1, glow: 0.25, backDark: 0.95, diffuse: 0.45, env: 0.45,
+      rimCol: '#eaffc0', rimStr: 1.1, renderOrder: 1, sway: 0, segments: [96, 70] });
+    pillCore = coreFrog.group; pillCore.position.set(0, -0.8, 0); cap.add(pillCore);
+    capKit.offsetOrder(pill, 0);
+    THREE.ColorManagement.enabled = cm;
+    pill.rotation.set(0.25, 0.3, Math.PI / 2 - 0.35);           // 橫躺、微微斜（跟商店頁一樣）
+    pill.position.set(0, 0.02, 0.05);
+    pill.scale.setScalar(1.25);
+    pill.visible = false; body.add(pill);
+    // 膠囊的細描邊要知道畫面大小
+    capKit.syncOutlines(renderer);
+    new ResizeObserver(() => capKit.syncOutlines(renderer)).observe(container);
+  }
+  const _pq = new THREE.Quaternion(), _pq2 = new THREE.Quaternion(), _pe = new THREE.Euler();
+
+  // 階段 4：被打時從整隻青蛙往外發出的三層光暈（共用頭的形狀，所以會跟著凹）
+  const haloMats = P.haloColors.map((hex) => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    uniforms: { color: { value: new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace) }, opacity: { value: 0 } },   // 直接用色票的數值（不做色彩轉換，才夠亮）
+    vertexShader: `varying vec3 vN; varying vec3 vV;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 color; uniform float opacity; varying vec3 vN; varying vec3 vV;
+      void main(){ float f = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.6) * opacity; gl_FragColor = vec4(color, clamp(f, 0., 1.)); }`,   // 只有輪廓外圍發光；透明度跟著亮度，透明畫布上才不會變黑
+  }));
+  const halos = [];          // { mesh, t, delay, reach, strength }
+
+  const anchored = [...pearls, ...hearts, ...stars];   // 眼珠＋愛心＋星星：整顆跟著凹痕移動
 
   // 玻璃亮邊（菲涅耳），共用頭的幾何，所以會跟著凹
   const rim = new THREE.Mesh(headGeo, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { color: { value: new THREE.Color('#e6ffb0') }, power: { value: 3.2 }, strength: { value: 0.75 } },
+    uniforms: { color: { value: new THREE.Color('#e6ffb0') }, power: { value: 3.2 }, strength: { value: 0.75 },
+      // 階段 4：邊光改成標準色沿著邊緣繞圈（綠 → 粉 → 淡粉 → 藍，綠粉為主）
+      uPalAmt: { value: 0 }, uTime: { value: 0 }, uSolid: { value: 0 }, uPw: { value: new THREE.Vector4(...P.bubblePalette) },
+      uP0: { value: new THREE.Color().setStyle('#c8fa6e', THREE.LinearSRGBColorSpace) }, uP1: { value: new THREE.Color().setStyle('#ff5391', THREE.LinearSRGBColorSpace) },
+      uP2: { value: new THREE.Color().setStyle('#ffbad1', THREE.LinearSRGBColorSpace) }, uP3: { value: new THREE.Color().setStyle('#00daff', THREE.LinearSRGBColorSpace) } },
     vertexShader: `varying vec3 vN; varying vec3 vV;
       void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 color; uniform float power, strength; varying vec3 vN; varying vec3 vV;
-      void main(){ float f = pow(1. - max(dot(normalize(vN), normalize(vV)), 0.), power); gl_FragColor = vec4(color * f * strength, 1.); }`,
+    fragmentShader: `uniform vec3 color, uP0, uP1, uP2, uP3; uniform vec4 uPw; uniform float power, strength, uPalAmt, uTime, uSolid; varying vec3 vN; varying vec3 vV;
+      // 四色繞一圈：uPw 是每個顏色占的長度（綠、桃紅、淡粉、藍）；每段前 60% 是純色、後 40% 漸變到下一色
+      vec3 seg(vec3 a, vec3 b, float t){ return mix(a, b, smoothstep(0.6, 1., t)); }
+      vec3 pal(float x){
+        float tot = uPw.x + uPw.y + uPw.z + uPw.w; x = fract(x) * tot;
+        float a1 = uPw.x, a2 = a1 + uPw.y, a3 = a2 + uPw.z;
+        if (x < a1) return seg(uP0, uP1, x / uPw.x);
+        if (x < a2) return seg(uP1, uP2, (x - a1) / uPw.y);
+        if (x < a3) return seg(uP2, uP3, (x - a2) / uPw.z);
+        return seg(uP3, uP0, (x - a3) / uPw.w);
+      }
+      void main(){
+        vec3 n = normalize(vN);
+        float f = pow(1. - max(dot(n, normalize(vV)), 0.), mix(power, 1.5, uPalAmt));
+        vec3 c = mix(color, pal(atan(n.y, n.x) / 6.2831 * 2. + f * 1.3 + uTime * 0.18) * 1.15, uPalAmt);
+        if (uSolid > 0.5) {                                                         // 白底：一般疊色（加亮在白底上看不到）
+          float e = pow(1. - max(dot(n, normalize(vV)), 0.), 1.7);                  // 邊緣最濃、往中間淡出，像商店頁的泡泡
+          gl_FragColor = vec4(mix(c, vec3(1.), 0.08), clamp(0.06 + e * 0.95, 0., 0.85)); return;
+        }
+        gl_FragColor = vec4(c * f * mix(strength, 1.6, uPalAmt), 1.);
+      }`,
   }));
   body.add(rim);
 
@@ -391,15 +555,15 @@ export function createFrogSlap(container, opt = {}) {
   })();
   const ringGeo = new THREE.RingGeometry(0.82, 1, 72);
   const fxList = [];
-  function spawnFx(worldPoint, worldNormal, strength, love = false) {
+  function spawnFx(worldPoint, worldNormal, strength, love = false, tri = false) {
     if (!P.fx) return;
-    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(love ? P.happyTint : P.glassTint), transparent: true, opacity: 0.9,
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(tri ? P.haloColors[0] : love ? P.happyTint : P.glassTint), transparent: true, opacity: 0.9,
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
     ring.position.copy(worldPoint).addScaledVector(worldNormal, 0.03);
     ring.lookAt(tmpV.copy(ring.position).add(worldNormal));
     fxGroup.add(ring);
     fxList.push({ obj: ring, t: 0, life: 0.45, kind: 'ring', size: 0.2 + 0.32 * strength });
-    const n = Math.round(5 + strength * 9), cols = love ? [P.heartColor, '#ffffff', P.happyTint] : [P.glassTint, '#ffffff', P.flushColor];
+    const n = Math.round(5 + strength * 9), cols = tri ? P.haloColors : love ? [P.heartColor, '#ffffff', P.happyTint] : [P.glassTint, '#ffffff', P.flushColor];
     const t1 = new THREE.Vector3().crossVectors(worldNormal, new THREE.Vector3(0, 1, 0)).normalize(), t2 = new THREE.Vector3().crossVectors(worldNormal, t1);
     for (let i = 0; i < n; i++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: love ? heartTex : starTex, color: cols[i % 3], transparent: true, depthWrite: false, toneMapped: false }));
@@ -423,26 +587,134 @@ export function createFrogSlap(container, opt = {}) {
     }
   }
 
+  // 階段 4：整隻青蛙往外發出三層光暈（由內到外：綠 → 藍 → 粉，一層比一層晚、擴得更遠）
+  function spawnHalo(strength) {
+    if (!P.fx) return;
+    haloMats.forEach((mat, i) => {
+      const m = new THREE.Mesh(headGeo, mat.clone()); m.renderOrder = 20 + i;
+      body.add(m);
+      halos.push({ mesh: m, t: 0, delay: i * 0.07, life: 0.55 + i * 0.08, reach: 0.1 + 0.12 * i + 0.1 * strength, from: 1.01 + i * 0.015, strength });
+    });
+  }
+  function stepHalos(dt) {
+    for (let i = halos.length - 1; i >= 0; i--) {
+      const h = halos[i]; h.t += dt;
+      const k = (h.t - h.delay) / h.life;
+      if (k >= 1) { body.remove(h.mesh); h.mesh.material.dispose(); halos.splice(i, 1); continue; }
+      if (k < 0) { h.mesh.visible = false; continue; }
+      h.mesh.visible = true;
+      const e = 1 - Math.pow(1 - k, 3);
+      h.mesh.scale.setScalar(h.from + h.reach * e);
+      h.mesh.material.uniforms.opacity.value = (0.9 + 0.5 * h.strength) * (k < 0.12 ? k / 0.12 : 1 - (k - 0.12) / 0.88);
+    }
+  }
+
   // ---------- 計分 ----------
   const state = { score: 0, combo: 0, best: 0, hits: 0, lastHit: -1e9, stage: 1, running: false, over: false, timeLeft: P.roundTime };
   const listeners = [], stageListeners = [], finishListeners = [];
   const swell = { target: 0, shown: 0, applied: 0, blushShown: 0, blushApplied: 0 };
-  const look = { happy: 0, happyTarget: 0 };          // 0＝萊姆綠、1＝粉紅（階段 3）
-  const heartPulse = { x: 0, v: 0 }, hop = { x: 0, v: 0 }, shiver = { x: 0, v: 0 };
-  function setStage(n, silent) {
-    n = Math.max(1, Math.min(3, n));
+  const look = { happy: 0, happyTarget: 0, bubble: 0, bubbleTarget: 0 };   // happy：0＝萊姆綠、1＝粉紅（階段 3）；bubble：1＝透明泡泡（階段 4）
+  const heartPulse = { x: 0, v: 0 }, hop = { x: 0, v: 0 }, shiver = { x: 0, v: 0 }, pillKick = { x: 0, v: 0 };
+  // instant：不要慢慢過渡，直接換成新樣子（變身轉最快時用）
+  function setStage(n, silent, instant) {
+    n = Math.max(1, Math.min(4, n));
     if (n === state.stage) return;
     const up = n > state.stage; state.stage = n;
-    look.happyTarget = n >= 3 ? 1 : 0;
-    if (n >= 2 && swell.target < P.swellMax * 0.5) swell.target = P.swellMax * 0.5;     // 一進階段 2 就先腫一截
-    if (n < 2) swell.target = 0;
+    look.happyTarget = n === 3 ? 1 : 0;
+    look.bubbleTarget = n >= 4 ? 1 : 0;
+    if (n >= 2 && n < 4 && swell.target < P.swellMax * 0.5) swell.target = P.swellMax * 0.5;     // 一進階段 2 就先腫一截
+    if (n < 2 || n >= 4) swell.target = 0;                                                       // 階段 4：消腫，變回圓圓的泡泡
+    if (instant) {
+      look.happy = look.happyTarget; look.bubble = look.bubbleTarget; swell.shown = swell.target;
+      swell.blushShown = n >= 2 && n < 4 ? P.blush : 0; hurtUntil = 0; applyLook();
+    }
     if (up && !silent) {
       hop.v += 3.2; heartPulse.v += 8;
       head.updateWorldMatrix(true, false);
-      spawnFx(head.localToWorld(new THREE.Vector3(0, 0.2, 0.5)), new THREE.Vector3(0, 0, 1), 1, n >= 3);
+      spawnFx(head.localToWorld(new THREE.Vector3(0, 0.2, 0.5)), new THREE.Vector3(0, 0, 1), 1, n === 3, n >= 4);
+      if (n >= 4) spawnHalo(1);
     }
     stageListeners.forEach((f) => f({ stage: n, name: STAGE_NAMES[n], score: state.score }));
   }
+  // ---------- 變身：拉長＋陀螺高速旋轉 ----------
+  // 速度線：圍著青蛙的水平細弧線，跟著旋轉，轉越快越亮
+  const morphLines = new THREE.Group(); morphLines.visible = false; root.add(morphLines);
+  for (let i = 0; i < P.morphLines; i++) {
+    const r = 0.95 + Math.random() * 0.45, arc = 0.6 + Math.random() * 1.2;
+    const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.006 + Math.random() * 0.006, 6, 48, arc),
+      new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? '#ffffff' : P.glassTint, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    m.rotation.x = Math.PI / 2;                                   // 躺平：繞著青蛙水平轉
+    const holder = new THREE.Group(); holder.add(m);
+    holder.userData = { y: -0.55 + Math.random() * 1.45, spin: 0.8 + Math.random() * 0.6, phase: Math.random() * Math.PI * 2 };
+    morphLines.add(holder);
+  }
+  let morph = null, landAt = -1;
+  // 停下來後的壓扁回彈：先往下壓扁，再彈高、再小小壓一下，慢慢停（約 1 秒）
+  function landBounce() {
+    if (landAt < 0) return 0;
+    const t = (performance.now() - landAt) / 1000;
+    if (t > 1.4) { landAt = -1; return 0; }
+    return -P.morphBounce * Math.sin(2 * Math.PI * 2.6 * t) * Math.exp(-3.2 * t);   // 負＝壓扁、正＝拉高
+  }
+  const easeInOut = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+  // 變成第 n 階段；hooks.onSwitch：轉最快、換樣子的那一刻；hooks.onLand：停下來「砰」的那一刻
+  function morphTo(n, hooks = {}) {
+    return new Promise((resolve) => {
+      if (morph) { morph.finish(); }
+      const dur = P.morphTime * 1000;
+      const m = { n, t0: performance.now(), dur, switched: false, landed: false, hooks };
+      m.finish = () => {
+        if (m.done) return; m.done = true;
+        if (!m.switched) { setStage(n, true, true); hooks.onSwitch && hooks.onSwitch(); }
+        if (!m.landed && hooks.onLand) hooks.onLand();
+        morphLines.visible = false; morph = null; resolve();
+      };
+      morph = m;
+      hurtUntil = 0;
+      setTimeout(() => m.finish(), dur + 600);                    // 分頁被切走、畫面停住時也會結束
+    });
+  }
+  // 每一格：回傳 { stretch, angle }
+  const CHARGE = 0.2, LAND = 0.76;                                 // 0～0.2 蓄力、0.2～0.76 高速旋轉、之後停下來彈回
+  function stepMorph() {
+    if (!morph) return { stretch: 0, angle: 0, zoom: 0 };
+    const k = (performance.now() - morph.t0) / morph.dur;
+    if (k >= 1) { morph.finish(); return { stretch: 0, angle: 0, zoom: 0 }; }
+    const u = Math.min(1, k / LAND);                               // 旋轉進度（停在 LAND）
+    const angle = P.morphTurns * Math.PI * 2 * easeInOut(u);
+    const speed = u < 1 ? (u < 0.5 ? 12 * u * u : 12 * (1 - u) * (1 - u)) / 1.5 : 0;   // 0～1，轉最快時是 1
+    let stretch = 0;
+    if (k < CHARGE) stretch = 1 - Math.pow(1 - k / CHARGE, 2);    // 慢慢拉長
+    else if (k < LAND) stretch = 1;
+    // 鏡頭拉遠／拉回：前後都用 ease-in-out，不會突然跳
+    let zoom = 1;
+    if (k < CHARGE) zoom = easeInOut(k / CHARGE);                 // 拉長時慢慢拉遠
+    else if (k >= LAND) zoom = 1 - easeInOut(Math.min(1, (k - LAND) / (1 - LAND)));   // 停下來回彈時慢慢拉回
+    if (!morph.switched && u >= 0.5) {                             // 轉最快時換樣子
+      morph.switched = true;
+      setStage(morph.n, true, true);
+      morph.hooks.onSwitch && morph.hooks.onSwitch();
+    }
+    if (!morph.landed && k >= LAND) {                              // 停下來：砰！壓扁再彈回
+      morph.landed = true;
+      landAt = performance.now();                                  // 開始「壓扁 → 回彈拉高 → 晃幾下」
+      hop.v += 2.5; heartPulse.v += 8;
+      head.updateWorldMatrix(true, false);
+      spawnFx(head.localToWorld(new THREE.Vector3(0, 0.2, 0.5)), new THREE.Vector3(0, 0, 1), 1, morph.n === 3, morph.n >= 4);
+      if (morph.n >= 4) spawnHalo(1);
+      morph.hooks.onLand && morph.hooks.onLand();
+    }
+    // 速度線
+    morphLines.visible = speed > 0.02;
+    morphLines.children.forEach((h, i) => {
+      h.position.y = h.userData.y * (1 + (P.morphStretch - 1) * stretch);
+      h.rotation.y = h.userData.phase + angle * h.userData.spin;
+      h.children[0].material.opacity = Math.min(1, speed * 1.4) * (0.45 + 0.55 * ((i * 7) % 5) / 4);
+    });
+    return { stretch, angle, zoom };
+  }
+
   function finish() {
     if (state.over) return;
     state.over = true; state.running = false;
@@ -492,7 +764,8 @@ export function createFrogSlap(container, opt = {}) {
     head.updateWorldMatrix(true, false);
     const wp = head.localToWorld(localPoint.clone());
     const wn = n.clone().transformDirection(head.matrixWorld);
-    spawnFx(wp, wn, strength, happy);
+    spawnFx(wp, wn, strength, happy && state.stage === 3, state.stage >= 4);
+    if (state.stage >= 4) { spawnHalo(strength); pillKick.v += 6 * (0.5 + strength) * -side; }   // 泡泡：整隻往外發光，裡面的藥丸被晃一下
 
     const sp = wp.clone().project(camera), rect = renderer.domElement.getBoundingClientRect();
     if (P.external) {                                    // 外部遊戲自己計分：只回報打在畫面哪裡
@@ -513,13 +786,14 @@ export function createFrogSlap(container, opt = {}) {
     listeners.forEach((f) => f(ev));
     if (state.stage < 2 && state.score >= P.stage2At) setStage(2);
     if (state.stage < 3 && state.score >= P.stage3At) setStage(3);
+    if (state.stage < 4 && state.score >= P.stage4At) setStage(4);
     return ev;
   }
   // 用「哪隻手＋高度」打：右手→青蛙左臉（+x）、左手→青蛙右臉（-x）。y：0＝最上 1＝最下
   function slapHand(hand, strength = 0.7, y = 0.5) {
     const side = hand === 'right' ? 1 : -1;
     const az = 52 * Math.PI / 180, el = (22 - 50 * Math.max(0, Math.min(1, y))) * Math.PI / 180;
-    const p = surfaceAlong(side * Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el), [0, 2, 0]);
+    const p = onFace(side * Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     return slapLocal(p, hand, strength);
   }
 
@@ -552,18 +826,31 @@ export function createFrogSlap(container, opt = {}) {
     drag = null;
   };
   if (!P.external) {                                     // 外部遊戲用鏡頭打，不接滑鼠
-    renderer.domElement.addEventListener('pointerdown', onDown);
-    renderer.domElement.addEventListener('pointermove', onMove);
+    hitEl.addEventListener('pointerdown', onDown);
+    hitEl.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
   }
 
   // 玻璃顏色：萊姆綠 → 粉紅（階段 3）
   const cA = new THREE.Color(), cB = new THREE.Color(), cTmp = new THREE.Color(), rimA = new THREE.Color('#e6ffb0'), rimB = new THREE.Color('#ffe0f0');
+  const cW = new THREE.Color('#ffffff');
   function applyLook() {
-    const k = look.happy;
+    const k = look.happy, b = look.bubble;
     cA.set(P.glassTint); cB.set(P.happyTint); cTmp.copy(cA).lerp(cB, k);
+    cTmp.lerp(cW, b);                                                    // 階段 4：變成透明無色的泡泡
     glassMat.color.copy(cTmp); glassMat.attenuationColor.copy(cTmp); glassMat.emissive.copy(cTmp);
+    glassMat.emissiveIntensity = P.glow * (1 - b * 0.9) + (P.bubbleSolid ? 0.22 * b : 0);
+    glassMat.transmission = 1 - (P.bubbleSolid ? 0.75 * b : 0);
+    glassMat.iridescence = 0.25 + (P.bubbleIrid - 0.25) * b;
+    glassMat.thickness = P.thickness * (1 - b * 0.6);
+    glassMat.depthWrite = b < 0.5;                                       // 泡泡時不擋住裡面的藥丸
     rim.material.uniforms.color.value.copy(rimA).lerp(rimB, k);
+    rim.material.uniforms.uPalAmt.value = b;
+    // 白底上的泡泡：邊光用一般疊色，才看得到標準色的輪廓
+    const solid = P.bubbleSolid && b > 0.5;
+    rim.material.uniforms.uSolid.value = solid ? 1 : 0;
+    const bl = solid ? THREE.NormalBlending : THREE.AdditiveBlending;
+    if (rim.material.blending !== bl) { rim.material.blending = bl; rim.material.needsUpdate = true; }
     flushU.value.set(P.flushColor).lerp(cTmp.set('#e0207a'), k * 0.8);   // 粉紅玻璃上掌印改深一點才看得到
   }
 
@@ -658,10 +945,13 @@ export function createFrogSlap(container, opt = {}) {
     // 臉頰腫脹、粉紅、玻璃變色都慢慢過渡
     swell.shown += (swell.target - swell.shown) * Math.min(1, dt * 6);
     if (Math.abs(swell.target - swell.shown) < 1e-5) swell.shown = swell.target;
-    const blushT = state.stage >= 2 ? P.blush : 0;
+    const blushT = state.stage >= 2 && state.stage < 4 ? P.blush : 0;
     swell.blushShown += (blushT - swell.blushShown) * Math.min(1, dt * 3);
     if (Math.abs(blushT - swell.blushShown) < 1e-4) swell.blushShown = blushT;
     look.happy += (look.happyTarget - look.happy) * Math.min(1, dt * 2.2);
+    look.bubble += (look.bubbleTarget - look.bubble) * Math.min(1, dt * 2.2);
+    if (Math.abs(look.bubbleTarget - look.bubble) < 1e-3) look.bubble = look.bubbleTarget;
+    rim.material.uniforms.uTime.value = now;
     applyLook();
     stepImpacts(dt);
     deform();
@@ -676,13 +966,21 @@ export function createFrogSlap(container, opt = {}) {
       const h = dt / 8;
       stepSpring(hop, h, 2 * Math.PI * 1.8, 0.25); stepSpring(heartPulse, h, 2 * Math.PI * 2.4, 0.22);
       stepSpring(shiver, h, 2 * Math.PI * P.shiverFreq, P.shiverDamp);
+      stepSpring(pillKick, h, 2 * Math.PI * 1.6, 0.18);
     }
-    pivot.rotation.set(0, yaw.x, roll.x);
+    const mo = stepMorph();
+    pivot.rotation.set(0, yaw.x + mo.angle, roll.x);
     pivot.position.x = slide.x; pivot.position.y = NECK_Y + hop.x * 0.12;
     const breathe = Math.sin(now * 2.1) * 0.008;
     const sq = Math.max(-0.35, Math.min(0.35, squash.x)) + breathe;
     const sv = Math.max(-0.4, Math.min(0.4, shiver.x));                 // 上下伸縮：變高時變瘦、變矮時變胖
-    pivot.scale.set((1 - sq) * (1 - sv * 0.5), (1 + sq * 0.6) * (1 + sv), (1 + sq * 0.5) * (1 - sv * 0.5));
+    const lb = landBounce();
+    const st2 = (1 + (P.morphStretch - 1) * mo.stretch) * (1 + lb);                    // 變身時往上拉長；停下來壓扁回彈
+    const thin = (1 - 0.22 * mo.stretch) * (1 - lb * 0.55);                            // 拉高時變瘦、壓扁時變胖
+    // 拉長時鏡頭稍微拉遠，頭頂才不會跑出畫面
+    const zoom = 1 / (1 + (P.morphStretch - 1) * 0.85 * mo.zoom);
+    if (Math.abs(camera.zoom - zoom) > 1e-4) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
+    pivot.scale.set((1 - sq) * (1 - sv * 0.5) * thin, (1 + sq * 0.6) * (1 + sv) * st2, (1 + sq * 0.5) * (1 - sv * 0.5) * thin);
     root.position.y = Math.sin(now * 1.2) * 0.04;
     if (P.lookAtPointer) {                                 // 慢慢轉頭看滑鼠
       root.rotation.y += (look2.x * 0.55 - root.rotation.y) * Math.min(1, dt * 5);
@@ -691,15 +989,41 @@ export function createFrogSlap(container, opt = {}) {
 
     // 痛的表情
     // 表情：依階段和「剛被打」決定顯示哪組五官
-    const hurt = now < hurtUntil, st = state.stage, happyFace = look.happy > 0.5;
-    pearls.forEach((p) => (p.visible = !happyFace && !hurt));
-    mouth.mesh.visible = !happyFace && !hurt;
-    hurtEyes.forEach((d) => (d.mesh.visible = !happyFace && hurt && st === 1));
-    dizzyEyes.forEach((d) => (d.mesh.visible = !happyFace && hurt && st >= 2));
-    hurtMouth.mesh.visible = !happyFace && hurt;
+    const hurt = now < hurtUntil, st = state.stage, starFace = look.bubble > 0.5, happyFace = look.happy > 0.5 && !starFace;
+    const plain = !happyFace && !starFace;
+    pearls.forEach((p) => (p.visible = plain && !hurt));
+    mouth.mesh.visible = plain && !hurt;
+    hurtEyes.forEach((d) => (d.mesh.visible = plain && hurt && st === 1));
+    dizzyEyes.forEach((d) => (d.mesh.visible = plain && hurt && st >= 2));
+    hurtMouth.mesh.visible = plain && hurt;
     hearts.forEach((h) => { h.visible = happyFace; h.scale.setScalar(0.15 * (1 + Math.max(-0.3, heartPulse.x * 0.12)) * (1 + 0.04 * Math.sin(now * 6))); });
-    smile.mesh.visible = happyFace && !hurt;
-    bigSmile.mesh.visible = happyFace && hurt;
+    smile.mesh.visible = (happyFace || starFace) && !hurt;
+    bigSmile.mesh.visible = (happyFace || starFace) && hurt;
+    // 階段 4：星星眼（慢慢轉、一閃一閃；被打時跳一下）
+    const sMat = starMats[P.starStyle] || starMats.lime;
+    stars.forEach((m, i) => {
+      m.visible = starFace; if (!starFace) return;
+      m.material = sMat;
+      const tw = 1 + 0.1 * Math.sin(now * 7 + i * 1.7) + Math.max(-0.3, heartPulse.x * 0.12);
+      m.scale.setScalar(0.17 * tw);
+      m.quaternion.copy(m.userData.q0); m.rotateZ(now * 0.9 * m.userData.spin);
+    });
+    if (P.starStyle !== 'gradient') starMats.lime.emissiveIntensity = 0.45 + 0.35 * Math.max(0, Math.sin(now * 5));   // 一閃一閃
+    // 階段 4：泡泡裡的藥丸慢慢飄轉、被打時晃一下；裡面的青蛙核心臉一直朝向鏡頭
+    if (pill) {
+      pill.visible = starFace;
+      if (starFace) {
+        pill.rotation.set(0.25 + 0.06 * Math.sin(now * 0.8), 0.3 + 0.35 * Math.sin(now * 0.7), Math.PI / 2 - 0.35 + pillKick.x * 0.25);
+        pill.position.y = 0.02 + 0.025 * Math.sin(now * 1.1);
+        capKit.update(now);
+        pill.updateMatrixWorld(true);
+        pillCore.parent.getWorldQuaternion(_pq).invert();
+        _pq2.setFromEuler(_pe.set(0, Math.sin(now * 2) * 0.35, Math.sin(now * 1.6) * 0.08));
+        pillCore.quaternion.copy(_pq).multiply(_pq2);
+        pillCore.position.set(0, 0, 0.2).applyQuaternion(_pq); pillCore.position.y += -0.8;
+      }
+    }
+    stepHalos(dt);
 
     stepFx(dt);
     controls.update();
@@ -711,7 +1035,7 @@ export function createFrogSlap(container, opt = {}) {
       const dir = tmpV.subVectors(controls.target, camera.position).normalize();
       bg.position.copy(controls.target).addScaledVector(dir, 2.4); bg.quaternion.copy(camera.quaternion);
       if (bg.userData.isVideo) {                       // 影片剛好撐滿整個畫面
-        const d = camera.position.distanceTo(bg.position), h = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        const d = camera.position.distanceTo(bg.position), h = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.zoom;
         bg.scale.set(h * camera.aspect * 1.02, h * 1.02, 1);
       }
     }
@@ -743,14 +1067,15 @@ export function createFrogSlap(container, opt = {}) {
     onSlap(fn) { listeners.push(fn); return () => listeners.splice(listeners.indexOf(fn), 1); },
     onStage(fn) { stageListeners.push(fn); },             // 換階段：{ stage, name, score }
     onFinish(fn) { finishListeners.push(fn); },           // 回合結束：{ score, stage, stageName, hits, best }
-    setStage(n) { setStage(n); },                         // 測試用：直接跳階段
+    setStage(n, instant) { setStage(n, !!instant, !!instant); },   // 直接跳階段；instant＝不要慢慢過渡、也不放特效
+    morphTo,                                              // 升階段的變身動畫（回傳 Promise，結束時 resolve）
     finish, resetGame,
     resetScore: resetGame,
     resetView() { camera.position.copy(CAM0); controls.target.copy(TGT0); controls.update(); },
     debug: { camera, controls, scene, head, impacts },
     dispose() {
       renderer.setAnimationLoop(null); ro.disconnect(); io.disconnect(); controls.dispose();
-      renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointermove', onMove);
+      hitEl.removeEventListener('pointerdown', onDown); hitEl.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp); window.removeEventListener('pointermove', onLook); renderer.dispose(); renderer.domElement.remove();
     },
   };

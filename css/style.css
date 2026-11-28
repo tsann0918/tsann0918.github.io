@@ -12,8 +12,9 @@
   --ink-line: #2b2b2b;
   --gray-100: #edebeb;
   --white: #ffffff;
-  --font-tc: "Noto Sans TC", sans-serif;
-  --font-logo: "Post No Bills Colombo", var(--font-tc);
+  --font-tc: "ZevHeiTC-N Web", "Noto Sans TC", sans-serif; /* 宙黑體 ZevHeiTC-N（css/zevheitc_n.css）；載入前先用 Noto Sans TC */
+  --font-logo: var(--font-tc); /* logo 也改用宙黑體 */
+  --font-wdth: 120; /* 宙黑體的字寬：120＝寬 120%（ZevHeiTC-N 400 E20） */
 
   /* ----- 字級系統（8 級，全站只用這些）----- */
   --fs-12: 12px; /* 小標籤、編號 */
@@ -66,6 +67,7 @@ body {
 body {
   font-family: var(--font-tc);
   font-weight: 400;
+  font-variation-settings: "wdth" var(--font-wdth); /* 宙黑體字寬 120%（會往下繼承） */
   color: var(--ink-900);
   /* 頁首淡綠漸層，高度 498px */
   background:
@@ -676,5 +678,27 @@ img {
   }
   .about {
     padding: 80px 16px;
+  }
+}
+
+/* ===== 共用：滑鼠移入時箭頭滑入（2026-11-24）=====
+   文字裡的箭頭包成 <span class="hover-arrow ha-…">，SVG 箭頭加同樣的 class
+   ha-right →、ha-up-right ↗、ha-left ←、ha-down ↓：箭頭從反方向滑進來 */
+.hover-arrow { display: inline-block; }
+.ha-right { --ax: -0.45em; --ay: 0; }
+.ha-up-right { --ax: -0.35em; --ay: 0.35em; }
+.ha-left { --ax: 0.45em; --ay: 0; }
+.ha-down { --ax: 0; --ay: -0.45em; }
+@keyframes arrow-slide-in {
+  from { transform: translate(var(--ax, -0.45em), var(--ay, 0)); opacity: 0; }
+  60% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  a:hover .hover-arrow,
+  a:focus-visible .hover-arrow,
+  button:hover .hover-arrow,
+  button:focus-visible .hover-arrow {
+    animation: arrow-slide-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 }

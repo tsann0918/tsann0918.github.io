@@ -13,7 +13,7 @@
   aspect-ratio: 1728 / 1057;
   overflow: hidden;
   background: var(--white);
-  border-top: 1px solid var(--ink-900);
+  /* 上方不畫線：第一屏（舒壓青蛙）下面直接接這一屏 */
 }
 .home-hero-inner {
   position: absolute;
@@ -32,7 +32,7 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-start;          /* 說明緊接在大標下方 */
-  padding: 6.4vw 48px 48px;
+  padding: 6.4vw 64px 48px;   /* 左右 64px：跟導覽列對齊 */
   font-family: var(--font-tc);
   pointer-events: none;
 }
@@ -70,7 +70,7 @@
 
 /* ---------- 03 身體地圖字卡 ---------- */
 .home-cards {
-  padding: 120px 48px;
+  padding: 120px 64px;   /* 左右 64px：跟導覽列對齊 */
   background: var(--white);
   font-family: var(--font-tc);
 }
@@ -138,17 +138,17 @@
   text-decoration: none;
   transition: background 0.2s, color 0.2s, padding 0.2s;
 }
-/* 滑鼠移入：整列反黑、箭頭變萊姆綠 */
+/* 滑鼠移入：整列淡綠、黑箭頭滑入 */
 .home-row:hover,
 .home-row:focus-visible {
-  background: var(--ink-900);
-  color: var(--white);
+  background: var(--lime-100);
+  color: var(--ink-900);
   padding-left: 16px;
   padding-right: 16px;
   outline: none;
 }
 .home-row:hover .row-arrow,
-.home-row:focus-visible .row-arrow { color: var(--lime-500); }
+.home-row:focus-visible .row-arrow { color: var(--ink-900); }
 .home-card-more {
   margin-top: 24px;
   font-size: 15px;
@@ -278,3 +278,120 @@
   top: 0;
   overflow: visible;
 }
+
+/* ---------- 00 第一屏：大字＋慢回彈舒壓青蛙（js/homeSquish.js） ---------- */
+.home-squish {
+  position: relative;
+  height: calc(100svh - 61px);           /* 一整個畫面（扣掉導覽列） */
+  min-height: 560px;
+  padding: 24px 64px 64px;               /* 上 24px；左右、下 64px 跟導覽列對齊 */
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--white);
+}
+.home-squish-title {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  display: flex;
+  justify-content: space-between;        /* 左欄貼左、右欄貼右 */
+  font-family: var(--font-tc);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: var(--ink-900);
+  user-select: none;                     /* 字級由 js 決定：四行佔畫面高度約 60% */
+}
+.home-squish-title .sq-col { display: flex; flex-direction: column; }
+.home-squish-title .sq-col > span { white-space: nowrap; }
+.home-squish-title .sq-right { text-align: right; align-items: flex-end; }
+/* 青蛙蓋在字前面：透過果凍看字，字會變綠 */
+.home-squish-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: pan-y;                   /* 手機：上下滑還是可以捲頁面 */
+}
+@media (max-width: 720px) {
+  .home-squish { padding: 32px 24px; }
+}
+
+/* 掉下來的症狀小膠囊（js/homeCapsules.js）：在大字前面、青蛙後面；點擊由 js 判斷（不擋到戳青蛙） */
+.home-squish-caps {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.home-squish-cap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 6px 18px;
+  font-size: clamp(14px, 1.15vw, 18px);
+  font-weight: 300;                     /* 細一點（Noto Sans TC Light） */
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: var(--ink-900);
+  text-decoration: none;
+  background: var(--white);             /* 平常黑白；hover 才變淡萊姆綠 */
+  border: 1px solid var(--ink-900);
+  border-radius: 999px;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  transition: background 0.2s;
+}
+/* 滑鼠移到膠囊上（而且沒有在青蛙身上）：變成網站的淡萊姆綠（js 加 .is-hover） */
+.home-squish-cap.is-hover { background: var(--lime-50); }
+
+/* 青蛙說話的提示對話框（js/homeHints.js）：白底黑框、膠囊狀，左下 1/5 的地方彎出一個鉤狀尾巴，
+   尾巴尖端對準青蛙右上方；外層 .home-squish-hint 只是定位點（就是尾巴尖端的位置） */
+.home-squish-hint {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  pointer-events: none;                  /* 不擋到戳青蛙 */
+}
+.home-squish-hint .hint-box {
+  --tail-x: 10px;                        /* 尾巴尖端在 svg 裡往左偏的距離 */
+  position: absolute;
+  left: 0;
+  bottom: 22px;                          /* 尾巴高 22px */
+  padding: 10px 20px;
+  font-size: clamp(15px, 1.25vw, 19px);
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: var(--ink-900);
+  background: var(--white);
+  border: 1px solid var(--ink-900);
+  border-radius: 999px;                 /* 膠囊狀 */
+  opacity: 0;
+  /* 往左移，讓「寬度 1/5 的地方」的尾巴尖端剛好落在定位點上 */
+  transform: translateX(calc(-20% + var(--tail-x))) translateY(8px) scale(0.6);
+  transform-origin: 20% calc(100% + 22px); /* 從尾巴尖端彈出來 */
+  transition: opacity 0.25s, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* 鉤狀尾巴：接在下邊框寬度 1/5 的地方，往左下彎出去；兩邊的線跟下邊框接成同一條線，轉折是尖角 */
+.home-squish-hint .hint-tail {
+  position: absolute;
+  left: calc(20% - var(--tail-x));
+  top: 100%;
+  /* 白色填滿蓋住那一段下邊框，尾巴跟框連在一起 */
+  width: 34px;
+  height: 23px;
+  overflow: visible;
+}
+.home-squish-hint.is-on .hint-box { opacity: 1; transform: translateX(calc(-20% + var(--tail-x))); }
+@media (prefers-reduced-motion: reduce) {
+  .home-squish-hint .hint-box { transition: opacity 0.2s; transform: translateX(calc(-20% + var(--tail-x))); }
+}
+

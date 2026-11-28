@@ -1,7 +1,7 @@
-// ===== 商店頁互動 =====
+// ===== 青蛙貼布產品頁（patch.html）互動 =====
 // 各 frame 的互動與動畫依序加入：
 // 00 商店首頁、01 貼布飛入、02 開場、03 運作原理、04 規格數字、05 貼布構造、06 購買
-// 本檔以 ES module 載入（shop.html 用 type="module"），才能匯入 3D 模組
+// 本檔以 ES module 載入（patch.html 用 type="module"），才能匯入 3D 模組
 
 import { createPouchEntrance } from "./pouchEntrance.js";
 import { createLayersFx } from "./layersFx.js";

@@ -1,0 +1,93 @@
+/* ===== 關於我們頁（about.html）===== */
+.about-hero {
+  position: relative;
+  height: calc(100svh - 60px);
+  min-height: 560px;
+  overflow: hidden;
+  background: #fff;
+}
+.about-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.about-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* 點擊區：橢圓，大小位置由 about.js 對齊青蛙頭 */
+.about-swap {
+  position: absolute;
+  z-index: 1;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.about-swap:focus-visible {
+  outline: 2px solid var(--pink, #fb6291);
+  outline-offset: 6px;
+}
+/* 兩位青蛙博士站在青蛙頭右前方：外框照原本合照的大小，兩人各自定位在裡面
+   外框不擋點擊（判斷點到誰由 about.js 看去背圖的透明度） */
+.about-team {
+  position: absolute;
+  z-index: 2;
+  left: 47%;
+  top: 24%;          /* 頭頂大約在主視覺 24% 的高度；腿超出畫面下緣被裁掉 */
+  height: 101%;
+  aspect-ratio: 2214 / 2926;
+  pointer-events: none;
+}
+.about-doc {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
+  transform-origin: 50% 70%;
+  transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);   /* 放大時微微彈一下 */
+}
+.about-doc img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.about-doc--left {
+  left: 0.54%;
+  top: 0.41%;
+  width: 44.58%;
+  height: 99.59%;
+}
+.about-doc--right {
+  left: 45.12%;
+  top: 3.14%;
+  width: 54.38%;
+  height: 96.86%;
+}
+.about-doc.is-hover {
+  transform: scale(1.04);
+}
+.about-doc:focus-visible {
+  outline: 2px solid var(--pink, #fb6291);
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .about-doc { transition: none; }
+}
+@media (max-width: 900px) {
+  .about-team {
+    left: auto;
+    right: -6%;
+    top: 40%;
+    height: 80%;
+  }
+}

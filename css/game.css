@@ -25,8 +25,8 @@
 }
 .g-btn:hover,
 .g-btn:focus-visible {
-  background: var(--ink-900);
-  color: var(--lime-500);
+  background: var(--lime-100);   /* 滑鼠移入：淡綠底＋黑字 */
+  color: var(--ink-900);
   outline: none;
 }
 .g-btn-dark {
@@ -159,6 +159,58 @@
 .g-steps b { font-size: var(--fs-16); font-weight: 400; letter-spacing: var(--ls-body); }
 .g-steps li > span:last-child { font-size: var(--fs-14); line-height: var(--lh-snug); color: var(--ink-600); letter-spacing: var(--ls-body); }
 
+/* 遊玩模式切換：兩顆膠囊，選到的是黑底萊姆綠字 */
+.g-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.g-mode-legend {
+  float: left;                  /* 讓 legend 跟膠囊排在同一行 */
+  margin-right: 8px;
+  font-size: var(--fs-14);
+  letter-spacing: var(--ls-ui);
+  color: var(--ink-600);
+}
+.g-mode-opt { position: relative; cursor: pointer; }
+.g-mode-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.g-mode-opt span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid var(--ink-line);
+  border-radius: var(--radius-pill);
+  background: var(--white);
+  font-size: var(--fs-14);
+  letter-spacing: var(--ls-ui);
+  transition: background-color 0.2s, color 0.2s;
+}
+.g-mode-opt:hover span { background: var(--lime-50); }
+.g-mode-opt input:checked + span { background: var(--ink-line); color: var(--lime-500); }
+.g-mode-opt input:focus-visible + span { box-shadow: 0 0 0 3px var(--lime-500); }
+
+/* 排行榜名字旁的模式小標籤 */
+.mode-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--ink-line);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-12);
+  font-weight: 400;
+  letter-spacing: var(--ls-ui);
+  line-height: 1.5;
+  vertical-align: 1px;
+  color: var(--ink-900);
+  background: var(--white);
+}
+.mode-tag.mode-click { background: var(--pink-tag); }
+
 .g-start {
   display: flex;
   gap: 12px;
@@ -211,7 +263,6 @@
   gap: 12px;
   padding-top: 8px;
   list-style: none;
-  border-bottom: 1px solid var(--ink-900);
 }
 .g-podium li {
   --h: 120px;              /* 台子高度（由 .p1／.p2／.p3 決定） */
@@ -230,12 +281,16 @@
 .g-board-compact .g-podium .p2 { --h: 125px; }
 .g-board-compact .g-podium .p3 { --h: 95px; }
 
-.g-podium .pd-frog { width: 104px; height: auto; }
-.g-podium .p1 .pd-frog { width: 160px; }
-.g-podium .p2 .pd-frog { width: 120px; }
-.g-board-compact .g-podium .pd-frog { width: 84px; }
-.g-board-compact .g-podium .p1 .pd-frog { width: 124px; }
-.g-board-compact .g-podium .p2 .pd-frog { width: 96px; }
+/* 頒獎台上的青蛙（放大 1.5 倍；比柱子寬時往兩邊等量超出）
+   置中：柱子右邊有一塊立體側面，看起來的「正面」是左邊 84%，所以青蛙、名字、連擊往左移 8%，對齊柱子正面的中線
+   往下靠近名字：用負的下邊距吃掉青蛙畫面下方的空白 */
+.g-podium .pd-frog, .g-podium .pd-name, .g-podium .pd-combo { position: relative; left: -8%; }
+.g-podium .pd-frog { width: 156px; height: auto; flex-shrink: 0; align-self: center; margin-bottom: -26px; }
+.g-podium .p1 .pd-frog { width: 240px; margin-bottom: -40px; }
+.g-podium .p2 .pd-frog { width: 180px; margin-bottom: -30px; }
+.g-board-compact .g-podium .pd-frog { width: 126px; margin-bottom: -21px; }
+.g-board-compact .g-podium .p1 .pd-frog { width: 186px; margin-bottom: -31px; }
+.g-board-compact .g-podium .p2 .pd-frog { width: 144px; margin-bottom: -24px; }
 
 .g-podium .pd-name {
   max-width: 100%;
@@ -279,8 +334,13 @@
 .pd-front { fill: var(--lime-100); }
 .pd-top { fill: var(--lime-50); }
 .pd-side { fill: var(--lime-500); }
-.p1 .pd-front, .p1 .pd-side { fill: var(--pink-200); }
-.p1 .pd-top { fill: var(--pink-tag); }
+/* 第 1 名：淡藍；第 2 名：淡粉；第 3 名：淡綠（上面的預設） */
+.p1 .pd-front { fill: #d4f6ff; }
+.p1 .pd-top { fill: #ecfbff; }
+.p1 .pd-side { fill: #9fe9ff; }
+.p2 .pd-front { fill: var(--pink-200); }
+.p2 .pd-top { fill: #ffe3ec; }
+.p2 .pd-side { fill: var(--pink-tag); }
 .pd-text {
   position: absolute;
   left: 0;
@@ -300,11 +360,13 @@
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
 }
-.p1 .pd-score { font-size: 48px; }
 .g-board-compact .pd-text { padding: 12px; }
 .g-board-compact .pd-score { font-size: 24px; }
-.g-board-compact .p1 .pd-score { font-size: 36px; }
 .g-podium .pd-empty { color: var(--ink-600); font-size: var(--fs-14); }
+
+/* ---------- 頒獎台上的 3D 青蛙（寬度沿用上面 .pd-frog 的設定，高度照青蛙比例） ---------- */
+.g-podium .pd-frog3d { aspect-ratio: 1 / 0.92; cursor: pointer; transition: opacity 0.3s; }
+
 
 /* 第 4 名以後：細線列表 */
 .g-list { list-style: none; }
@@ -343,19 +405,19 @@
   font-weight: 300;
   letter-spacing: 0.08em;
 }
+/* 3D 立體分數：canvas 塞滿這一格，數字靠左 */
 .g-res-score {
-  font-size: 160px;
-  font-weight: 300;
-  line-height: 1;
-  letter-spacing: 0.02em;
-  font-variant-numeric: tabular-nums;
+  position: relative;
+  flex: 1 1 360px;
+  max-width: 640px;
+  height: 150px;
+  cursor: pointer;
 }
-.g-res-score span {
-  display: inline-block;
-  padding: 6px 16px 0;
-  line-height: 1;
-  /* 萊姆綠底：由左往右刷上去（js 動畫 background-size） */
-  background: linear-gradient(var(--lime-500), var(--lime-500)) no-repeat left / 100% 100%;
+.g-res-score canvas { position: absolute; inset: 0; }
+/* 文字版分數只給螢幕閱讀器念，畫面上看 3D 的 */
+.g-res-score-text {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
 }
 .g-res-hero {
   display: flex;
@@ -402,6 +464,35 @@
   color: var(--white);
 }
 .game-page[data-view="play"] #stage { display: block; }
+
+/* 滑鼠點擊模式：沒有鏡頭畫面，用深色底＋萊姆綠／粉紅光暈；游標變手指 */
+#stage[data-mode="click"] {
+  background:
+    radial-gradient(60% 55% at 28% 32%, rgba(200, 250, 110, 0.22), transparent 70%),
+    radial-gradient(55% 50% at 74% 70%, rgba(255, 83, 145, 0.2), transparent 70%),
+    #141414;
+  cursor: pointer;
+}
+#stage[data-mode="click"][data-stage="2"] {
+  background:
+    radial-gradient(60% 55% at 28% 32%, rgba(255, 83, 145, 0.28), transparent 70%),
+    radial-gradient(55% 50% at 74% 70%, rgba(255, 189, 209, 0.22), transparent 70%),
+    #1a1216;
+}
+/* 階段 4：綠、藍、粉三色光暈 */
+#stage[data-mode="click"][data-stage="4"] {
+  background:
+    radial-gradient(45% 45% at 30% 32%, rgba(200, 250, 110, 0.26), transparent 70%),
+    radial-gradient(45% 45% at 72% 38%, rgba(0, 218, 255, 0.24), transparent 70%),
+    radial-gradient(50% 45% at 50% 78%, rgba(255, 186, 209, 0.28), transparent 70%),
+    #121418;
+}
+#stage[data-mode="click"][data-stage="3"] {
+  background:
+    radial-gradient(60% 55% at 30% 35%, rgba(255, 186, 209, 0.38), transparent 70%),
+    radial-gradient(55% 50% at 72% 68%, rgba(255, 83, 145, 0.3), transparent 70%),
+    #24161c;
+}
 
 #frog3d, #overlay, #fx, #flash {
   position: absolute;
@@ -457,6 +548,7 @@
 .hud-pill-lime { background: var(--lime-500); transition: background 0.6s; }
 #stage[data-stage="2"] .hud-pill-lime { background: var(--pink-200); }
 #stage[data-stage="3"] .hud-pill-lime { background: var(--pink-tag); }
+#stage[data-stage="4"] .hud-pill-lime { background: #00daff; }
 .hud-exit { min-height: 40px; padding: 0 22px; }
 
 /* 分數（左下）、時間（右下）：128px 大字 */
@@ -523,6 +615,7 @@
   transition: width 0.3s ease, background 0.6s;
 }
 #stage[data-stage="3"] .hud-progress-fill { background: var(--pink-200); }
+#stage[data-stage="4"] .hud-progress-fill { background: linear-gradient(to right, var(--lime-500), #00daff, var(--pink-tag)); }
 .hud-progress-text {
   position: absolute;
   left: 16px;
@@ -604,38 +697,6 @@
 #stage[data-tier="3"]::after { box-shadow: inset 0 0 120px rgba(255, 189, 209, 0.7); }
 #stage[data-tier="4"]::after { box-shadow: inset 0 0 160px rgba(255, 83, 145, 0.8); }
 
-/* 升階段的全螢幕轉場 */
-#stageIntro {
-  position: absolute;
-  inset: 0;
-  z-index: 6;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  overflow: hidden;
-  pointer-events: none;
-  background: rgba(0, 0, 0, 0.55);
-}
-#stageIntro[hidden] { display: none; }
-.si-band {
-  position: absolute;
-  left: -5%;
-  right: -5%;
-  top: 50%;
-  height: 300px;
-  margin-top: -150px;
-  background: var(--lime-500);
-  border-top: 1px solid var(--ink-900);
-  border-bottom: 1px solid var(--ink-900);
-}
-#stage[data-stage="3"] .si-band { background: var(--pink-200); }
-.si-en, .si-zh, .si-sub { position: relative; text-align: center; color: var(--ink-900); }
-.si-en { font-size: var(--fs-20); letter-spacing: 0.4em; padding-left: 0.4em; }
-.si-zh { font-size: 112px; font-weight: 300; letter-spacing: 0.06em; line-height: 1.1; }
-.si-sub { font-size: var(--fs-16); letter-spacing: var(--ls-label); }
-
 @media (prefers-reduced-motion: reduce) {
   .hud-time.urgent .hud-big, .hud-combo.bump .hud-combo-num { animation: none !important; }
 }
@@ -644,7 +705,7 @@
 @media (max-width: 760px) {
   .g-lobby, .g-result { padding: 32px 20px 56px; gap: 48px; }
   .g-hero-frog { width: 200px; }
-  .g-res-score { font-size: 88px; }
+  .g-res-score { height: 96px; flex-basis: 100%; }
   .g-res-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g-res-stats > div:nth-child(3) { border-left: 0; }
   .g-list li { grid-template-columns: 36px minmax(0, 1fr) 100px; }
@@ -652,3 +713,115 @@
   .hud-big { font-size: 72px; }
   .hud-combo-num { font-size: 64px; }
 }
+
+/* ---------- 初始頁：排行榜只佔 40% 寬，左欄佔剩下的 ---------- */
+.g-lobby { flex-wrap: nowrap; }
+.g-lobby > .g-intro { flex: 1 1 0; }
+.g-lobby > .g-board { flex: 0 0 40%; }
+@media (max-width: 760px) {
+  .g-lobby { flex-wrap: wrap; }
+  .g-lobby > .g-intro,
+  .g-lobby > .g-board { flex-basis: 100%; }
+}
+
+/* ---------- 初始頁：3D 青蛙放大、墊在標題和說明後面 ----------
+   位置和大小由 js/slapGame.js 的 layoutHeroFrog() 算：
+   上緣離導覽列 24px、下緣離步驟上方的線 24px、左右對齊步驟那一排的中間 */
+.g-intro { position: relative; }
+.game-page .nav { z-index: 5; }                     /* 青蛙的框比青蛙大一點：導覽列要蓋在它上面，才點得到 */
+.g-lobby .g-titlerow { min-height: 290px; }          /* 原本青蛙佔的高度留著，版面不跳 */
+.g-lobby .g-hero-frog { position: absolute; z-index: 0; width: 320px; height: 290px; }
+.g-lobby .g-intro > :not(.g-titlerow) { position: relative; z-index: 1; }   /* 步驟、按鈕在青蛙前面 */
+.g-lobby .g-title,
+.g-lobby .g-desc {
+  position: relative;
+  z-index: 1;                 /* 字在青蛙前面 */
+  pointer-events: none;       /* 點字的地方也等於點青蛙（試打） */
+}
+
+/* 「點我試打一下」膠囊：放在標題正上方（滑鼠移到青蛙上才出現） */
+.g-lobby .g-titlerow {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.g-lobby .g-hero-tip {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  z-index: 1;
+  transform: none;
+}
+.g-titlerow:has(.g-hero-frog:hover) .g-hero-tip { opacity: 1; }
+
+/* ---------- 結算頁：排行榜只佔 40% ---------- */
+.g-result { flex-wrap: nowrap; }
+.g-result > .g-res { flex: 1 1 0; }
+.g-result > .g-board { flex: 0 0 40%; }
+/* 3D 分數：拿掉後面的青蛙之後放大，佔滿整排 */
+.g-result .g-res-score { max-width: none; height: 190px; }
+/* 推薦項目左邊的 3D 青蛙：跟原本的圖一樣大（約 96px 寬）；
+   畫布比框大（js 的 overscan），打擊特效可以蓋到旁邊的字；整個推薦區疊在下面按鈕的上面 */
+.g-result .g-reco { position: relative; z-index: 2; }
+.g-result .g-reco > .g-res-frog { flex: 0 0 110px; width: 110px; height: 100px; margin: -7px; position: relative; cursor: pointer; }
+@media (max-width: 760px) {
+  .g-result { flex-wrap: wrap; }
+  .g-result > .g-res,
+  .g-result > .g-board { flex-basis: 100%; }
+  .g-result .g-res-score { height: 110px; }
+}
+
+/* =========================================================
+   第二關：康康舞曲節拍打擊（js/cancanLevel.js）
+   ========================================================= */
+.cc-root {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: none;
+  overflow: hidden;
+  background: #141414;
+  color: var(--white);
+}
+.game-page[data-view="cancan"] .cc-root { display: block; }
+.game-page[data-view="cancan"] { overflow: hidden; }
+.game-page[data-view="cancan"] .nav { display: none; }
+.cc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cc-hud {
+  position: absolute; top: 24px; left: 32px; right: 32px; z-index: 2;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.cc-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.cc-progress { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: rgba(255,255,255,.12); z-index: 2; }
+.cc-progress span { display: block; height: 100%; width: 0; background: var(--lime-500); }
+/* 滑鼠模式：畫面下方三顆打擊按鈕（鏡頭模式不顯示） */
+.cc-pads {
+  position: absolute; left: 50%; bottom: 28px; z-index: 2; transform: translateX(-50%);
+  display: flex; gap: 12px; width: min(640px, calc(100% - 48px));
+}
+.cc-root.is-camera .cc-pads { display: none; }
+.cc-pad {
+  flex: 1; min-height: 64px; border: 1px solid var(--ink-900); border-radius: 16px;
+  background: var(--white); color: var(--ink-900); font: inherit; font-size: var(--fs-16);
+  display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+}
+.cc-pad small { color: var(--ink-600); font-size: var(--fs-12); }
+.cc-pad.on { background: var(--lime-500); }
+.cc-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--ink-900); flex: none; }
+/* 開始前的說明卡 */
+.cc-card {
+  position: absolute; left: 50%; top: 50%; z-index: 3; transform: translate(-50%, -50%);
+  width: min(560px, calc(100% - 40px)); padding: 32px 32px 28px;
+  border: 1px solid var(--ink-900); border-radius: 24px; background: var(--white); color: var(--ink-900);
+  display: grid; gap: 14px; text-align: center;
+}
+.cc-card[hidden] { display: none; }
+.cc-card-cap { font-size: var(--fs-12); letter-spacing: var(--ls-label); color: var(--ink-600); }
+.cc-card-title { font-size: var(--fs-28); font-weight: 700; letter-spacing: var(--ls-title); }
+.cc-card-lead { font-size: var(--fs-14); color: var(--ink-600); line-height: var(--lh-body); }
+.cc-legend { display: grid; gap: 8px; text-align: left; margin: 4px 0 6px; }
+.cc-leg { display: grid; grid-template-columns: 14px 6.5em minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--ink-line); border-radius: 12px; font-size: var(--fs-14); }
+.cc-leg kbd { display: inline-block; min-width: 1.8em; padding: 0 6px; border: 1px solid var(--ink-900); border-radius: 6px; text-align: center; font-weight: 700; }
+.cc-go { justify-self: center; }
+.cc-card-count { font-size: var(--fs-12); color: var(--ink-600); }

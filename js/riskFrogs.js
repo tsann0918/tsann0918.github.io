@@ -139,21 +139,21 @@ if (renderer && container) {
     tctx.fillRect(0, 0, 2048, 1024);
     tctx.fillStyle = "#000000";
     tctx.textBaseline = "alphabetic";
-    tctx.font = "300 " + NUM_SIZE + 'px "Noto Sans TC", sans-serif';
+    tctx.font = "300 " + NUM_SIZE + 'px "ZevHeiTC-N Web", "Noto Sans TC", sans-serif';
     const w = tctx.measureText(n).width;
-    tctx.font = "300 " + NUM_SIZE * 0.2 + 'px "Noto Sans TC", sans-serif';
+    tctx.font = "300 " + NUM_SIZE * 0.2 + 'px "ZevHeiTC-N Web", "Noto Sans TC", sans-serif';
     const pw = tctx.measureText("%").width;
     const gap = NUM_SIZE * 0.04;
     const x = (2048 - (w + gap + pw)) / 2;
     const base = 512 + NUM_SIZE * 0.36; // 讓數字上下置中
-    tctx.font = "300 " + NUM_SIZE + 'px "Noto Sans TC", sans-serif';
+    tctx.font = "300 " + NUM_SIZE + 'px "ZevHeiTC-N Web", "Noto Sans TC", sans-serif';
     tctx.fillText(n, x, base);
-    tctx.font = "300 " + NUM_SIZE * 0.2 + 'px "Noto Sans TC", sans-serif';
+    tctx.font = "300 " + NUM_SIZE * 0.2 + 'px "ZevHeiTC-N Web", "Noto Sans TC", sans-serif';
     tctx.fillText("%", x + w + gap, base);
     textTex.needsUpdate = true;
   }
   function measureFull() {
-    tctx.font = "300 " + NUM_SIZE + 'px "Noto Sans TC", sans-serif';
+    tctx.font = "300 " + NUM_SIZE + 'px "ZevHeiTC-N Web", "Noto Sans TC", sans-serif';
     textW = tctx.measureText("70").width + NUM_SIZE * 0.24;
   }
   // 等網頁字型載好再畫，不然會先用系統字
