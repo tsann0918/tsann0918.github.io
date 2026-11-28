@@ -98,14 +98,21 @@ export function createCapsuleRain({ section, layer, canvas, frog }) {
     const c = hit && caps.find((k) => k.body === hit);
     return c ? c.el : null;
   };
-  let down = null;
-  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, onFrog: frog.hitTest(e.clientX, e.clientY) }; });
-  canvas.addEventListener('pointerup', (e) => {
-    if (!down) return;
-    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6;   // 拖曳轉青蛙的時候不算點擊
-    if (!down.onFrog && !moved) { const c = capAt(e.clientX, e.clientY); if (c) location.href = c.href; }
-    down = null;
+  // 每根手指分開記（手機、平板可能好幾根手指同時在畫面上）
+  const downs = new Map();
+  canvas.addEventListener('pointerdown', (e) => {
+    downs.set(e.pointerId, { x: e.clientX, y: e.clientY, cap: capAt(e.clientX, e.clientY), onFrog: frog.hitTest(e.clientX, e.clientY) });
   });
+  canvas.addEventListener('pointerup', (e) => {
+    const down = downs.get(e.pointerId); downs.delete(e.pointerId);
+    if (!down || down.onFrog) return;
+    if (e.pointerType !== 'mouse') return;                                 // 手機、平板：點膠囊不跳頁（只有電腦滑鼠點了才進症狀頁）
+    const tol = e.pointerType === 'mouse' ? 6 : 14;                        // 手指點擊容許晃一點
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > tol) return; // 拖曳轉青蛙的時候不算點擊
+    const c = capAt(e.clientX, e.clientY) || down.cap;                    // 膠囊在手指下滾走了：用按下去時那一顆
+    if (c) location.href = c.href;
+  });
+  canvas.addEventListener('pointercancel', (e) => downs.delete(e.pointerId));
   // 滑到膠囊上（而且沒在青蛙上）時：膠囊變色（hover 狀態）、游標變成手指
   let hovered = null;
   const setHover = (el) => {

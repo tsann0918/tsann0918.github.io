@@ -28,13 +28,20 @@ function fitTitle() {
 }
 // 字型載入後才量得準
 (document.fonts ? document.fonts.ready : Promise.resolve()).then(fitTitle);
+// 第一屏高度＝螢幕高度扣掉導覽列的實際高度（手機的導覽列會換行變高）。
+// 用 svh（瀏覽器工具列顯示時的高度），膠囊落地的地板才不會被 Safari 底下的網址列蓋住
+const nav = document.querySelector('.nav');
+const fitHeight = () => { if (nav) section.style.height = `calc(100svh - ${nav.offsetHeight}px)`; };
+fitHeight();
+if (nav) new ResizeObserver(fitHeight).observe(nav);
 new ResizeObserver(fitTitle).observe(section);
 
 // ---------- 舒壓青蛙＋音效 ----------
 const snd = createSquishSound();
 const frog = createSquishFrog(THREE, canvas, {
-  fitWidth: 0.6,                                  // 青蛙寬度佔畫面 60%（上下自動置中在畫布正中間）
-  onPoke: (s, x, y, idle, center) => { snd.poke(s, center); rain.drop(x, y); },   // center：越往中心戳，夾的顆粒聲越多   // 戳一下（或閒置時自己被戳）：出聲＋從那一點掉一顆症狀膠囊
+ // 手機、直拿的平板：80vw；其他：60%
+  fitWidth: () => (matchMedia("(max-width: 760px), (orientation: portrait) and (max-width: 1100px)").matches ? 0.8 : 0.6),                                   // 青蛙寬度佔畫面 60%（上下自動置中在畫布正中間）
+  onPoke: (s, x, y, idle, center, noDrop) => { snd.poke(s, center); if (!noDrop) rain.drop(x, y); },   // center：越往中心戳，夾的顆粒聲越多   // 戳一下（或閒置時自己被戳）：出聲＋從那一點掉一顆症狀膠囊
   onAction: (type) => hints.done(type),           // 使用者做了某個動作 → 提示對話框換下一句
   onFrame: (dt, v) => snd.update(dt, v),
 });
