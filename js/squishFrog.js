@@ -243,6 +243,9 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
     uDentMax: { value: 0.24 },
     uSq: { value: 0 },
     uSqC: { value: new THREE.Vector3(0, 0.05, 0) },
+    uSqAxis: { value: new THREE.Vector3(0, 1, 0) },
+    uPullG2: { value: new THREE.Vector3() },
+    uPullO2: { value: new THREE.Vector3() },
     uPullG: { value: new THREE.Vector3() },
     uPullO: { value: new THREE.Vector3() },
     uPullR: { value: P.pullRadius },
@@ -259,11 +262,13 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
   const DEFORM = `
     uniform vec4 uDent[${MAX_DENTS}]; uniform vec3 uDentN[${MAX_DENTS}]; uniform float uDentR[${MAX_DENTS}];
     uniform vec4 uHov; uniform vec3 uHovN; uniform float uHovR;
-    uniform float uSq, uDentK, uDentMax; uniform vec3 uSqC; uniform vec3 uPullG, uPullO; uniform float uPullR;
+    uniform float uSq, uDentK, uDentMax; uniform vec3 uSqC, uSqAxis; uniform vec3 uPullG, uPullO, uPullG2, uPullO2; uniform float uPullR;
     vec3 deform(vec3 p){
       // 捏：上下壓扁、往旁邊鼓出去（體積差不多不變）
       vec3 d = p - uSqC;
-      vec3 q = uSqC + vec3(d.x * (1. + 0.55 * uSq), d.y * (1. - uSq), d.z * (1. + 0.45 * uSq));
+      // 捏：沿著 uSqAxis 方向壓扁（uSq＞0）或拉長（uSq＜0），其他方向反過來鼓出／變瘦（體積差不多不變）
+      vec3 ax = normalize(uSqAxis); float al = dot(d, ax);
+      vec3 q = uSqC + ax * al * (1. - uSq) + (d - ax * al) * (1. + 0.5 * uSq);
       // 戳／按：表面凹一個坑，坑附近裡面的東西也被推進去
       vec3 dv = vec3(0.);
       // 戳／按：表面凹一個坑，坑附近裡面的東西也被推進去
@@ -281,6 +286,8 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
       // 拉：抓住的那一點附近被帶著走，越近走越多
       float wp = exp(-dot(p - uPullG, p - uPullG) / (2. * uPullR * uPullR));
       q += uPullO * wp;
+      float wp2 = exp(-dot(p - uPullG2, p - uPullG2) / (2. * uPullR * uPullR));   // 第二個拉的點（兩指拉）
+      q += uPullO2 * wp2;
       return q;
     }
     // 變形後的法線：在切線方向各取一點，看變形後怎麼歪
@@ -1064,14 +1071,15 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
   }));
   let dentNext = 0;
   const sq = { v: 0, hold: false, t0: 0, u: 0, x0: null };
-  const pull = {
+  const mkPull = () => ({
     g: new THREE.Vector3(),
     o: new THREE.Vector3(),
     u: new THREE.Vector3(),
     target: new THREE.Vector3(),
     active: false,
     x0: null,
-  };
+  });
+  const pull = mkPull(), pull2 = mkPull();   // pull2：兩指拉的第二個點
   let faceMode = "rest",
     faceUntil = 0;
 
@@ -1177,6 +1185,92 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
   // 其他手指快速點一下＝各自戳一下；兩根都在青蛙上、距離改變＝兩指捏（靠近壓扁、張開拉長）
   const fingers = new Map();
   let pinch = null, pinchT = 0, lastDropAt = 0;
+  // ---------- 兩指捏、兩指拉：照兩根手指的實際位置和方向 ----------
+  const hitAt = (x, y) => {
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    return ray.intersectObject(hitMesh)[0] || null;
+  };
+  // 手指在青蛙外面：沿著「這根手指 → 另一根手指」的連線往內找，貼到青蛙邊緣那一點
+  const edgeHit = (from, to) => {
+    let lo = 0, hi = 1, best = hitAt(to.x, to.y);
+    if (!best) return null;
+    for (let i = 0; i < 14; i++) {
+      const m = (lo + hi) / 2, h = hitAt(from.x + (to.x - from.x) * m, from.y + (to.y - from.y) * m);
+      if (h) { best = h; hi = m; } else lo = m;
+    }
+    return best;
+  };
+  const camRight = new THREE.Vector3(), camUp = new THREE.Vector3(), tmpA = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+  function grab(f, other) {
+    const h = hitAt(f.x, f.y) || edgeHit(f, other);
+    if (!h) return null;
+    const g = {
+      world: h.point.clone(), local: root.worldToLocal(h.point.clone()), n: h.face.normal.clone(),
+      plane: new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).negate(), h.point),
+      sx: f.x, sy: f.y,
+    };
+    return g;
+  }
+  function startPinch(A, B) {
+    const ga = grab(A, B), gb = grab(B, A);
+    if (!ga || !gb) return;
+    pinch.active = true;
+    pinch.ga = ga; pinch.gb = gb;
+    A.used = B.used = true;
+    // 第一根手指原本在捏、拉或轉：交給兩指捏
+    if (press && (press.id === pinch.a || press.id === pinch.b)) {
+      if (press.mode === "squeeze") { sq.hold = false; if (press.dent) press.dent.grow = false; }
+      if (press.mode === "pull") { pull.active = false; pull.target.set(0, 0, 0); }
+      press.mode = "pinched";
+    }
+    // 兩個手指的坑（深度之後跟著捏的程度變）
+    const r = P.pokeRadius * 1.3;
+    pinch.da = addDent(ga.local, ga.n, P.pokeDepth, r);
+    pinch.db = addDent(gb.local, gb.n, P.pokeDepth, r);
+    for (const dd of [pinch.da, pinch.db]) if (dd) { dd.hold = true; dd.max = dd.target; dd.target = 0; }
+    pull.g.copy(ga.local); pull2.g.copy(gb.local);
+    pull.o.set(0, 0, 0); pull2.o.set(0, 0, 0);
+    pull.active = pull2.active = true;
+    pull.target.set(0, 0, 0); pull2.target.set(0, 0, 0);
+    U.uSqC.value.copy(ga.local).add(gb.local).multiplyScalar(0.5);   // 擠壓中心＝兩指中間
+  }
+  // 手指在畫面上移動多少 → 被抓的那一點在頭的座標裡要跟著移多少（越拉越緊）
+  function dragOffset(g, f, out) {
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((f.x - r.left) / r.width) * 2 - 1, -((f.y - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    if (!ray.ray.intersectPlane(g.plane, tmpA)) return out.set(0, 0, 0);
+    const off = tmpA.sub(g.world), len = off.length();
+    off.setLength(P.pullMax * Math.tanh(len / P.pullMax) || 0);
+    return out.copy(off).applyQuaternion(tmpQ.copy(root.quaternion).invert());
+  }
+  function updatePinch(A, B, d) {
+    const ratio = d / Math.max(20, pinch.d0);
+    const kIn = ratio < 1 ? Math.min(1, (1 - ratio) / 0.55) : 0;   // 捏的程度 0～1
+    const kOut = ratio > 1 ? Math.min(1, (ratio - 1) / 0.9) : 0;  // 拉的程度 0～1
+    pinchT = kIn > 0 ? P.squeezeMax * kIn : -P.stretchMax * kOut;
+    // 壓扁／拉長的方向＝兩指在畫面上的連線，換成頭自己的座標
+    camRight.setFromMatrixColumn(camera.matrixWorld, 0);
+    camUp.setFromMatrixColumn(camera.matrixWorld, 1);
+    const ax = tmpA.copy(camRight).multiplyScalar(B.x - A.x).addScaledVector(camUp, -(B.y - A.y));
+    if (ax.lengthSq() > 1e-6) U.uSqAxis.value.copy(ax.normalize().applyQuaternion(tmpQ.copy(root.quaternion).invert()));
+    // 捏：兩個手指的地方凹下去
+    for (const dd of [pinch.da, pinch.db]) if (dd) { dd.target = (dd.max || 0) * kIn; dd.grow = true; }
+    // 拉：兩個被抓的點跟著各自的手指走
+    if (kOut > 0) { dragOffset(pinch.ga, A, pull.target); dragOffset(pinch.gb, B, pull2.target); }
+    else { pull.target.set(0, 0, 0); pull2.target.set(0, 0, 0); }
+    const fm = kIn > 0 ? "squeeze" : "pull";
+    if (faceMode !== fm) emit(fm);
+    faceMode = fm;
+    faceUntil = performance.now() + 700;
+  }
+  function endPinch() {
+    for (const dd of [pinch.da, pinch.db]) if (dd) { dd.hold = false; dd.grow = false; }
+    pull.active = pull2.active = false;
+    pull.target.set(0, 0, 0); pull2.target.set(0, 0, 0);
+  }
   // 戳一下（滑鼠、第一根手指、其他手指共用）
   function doPoke(local, n, x, y) {
     addDent(local, n, P.pokeDepth, P.pokeRadius);
@@ -1204,7 +1298,7 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
       if (press) {
         // 第二根以後的手指：兩根都在青蛙上 → 準備兩指捏
         const a = fingers.get(press.id);
-        if (hit && a && a.hit && !pinch && press.mode !== "rotate") {
+        if (a && (hit || a.hit) && !pinch) {   // 至少一根在青蛙上（另一根之後貼到邊緣算）
           pinch = { a: press.id, b: e.pointerId, d0: Math.hypot(e.clientX - a.x, e.clientY - a.y), active: false };
         }
         return;
@@ -1272,26 +1366,8 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
         const A = fingers.get(pinch.a), B = fingers.get(pinch.b);
         if (A && B) {
           const d = Math.hypot(A.x - B.x, A.y - B.y);
-          if (!pinch.active && Math.abs(d - pinch.d0) > 12) {
-            pinch.active = true;
-            A.used = B.used = true;
-            // 第一根手指原本在捏或拉：交給兩指捏
-            if (press && press.id === pinch.a) {
-              if (press.mode === "squeeze") { sq.hold = false; if (press.dent) press.dent.grow = false; }
-              if (press.mode === "pull") { pull.active = false; pull.target.set(0, 0, 0); }
-              press.mode = "pinched";
-            }
-          }
-          if (pinch.active) {
-            const ratio = d / Math.max(20, pinch.d0);
-            pinchT = ratio < 1
-              ? P.squeezeMax * Math.min(1, (1 - ratio) / 0.55)          // 靠近：壓扁
-              : -P.stretchMax * Math.min(1, (ratio - 1) / 0.9);          // 張開：拉長
-            const fm = pinchT >= 0 ? "squeeze" : "pull";
-            if (faceMode !== fm) emit(fm);
-            faceMode = fm;
-            faceUntil = performance.now() + 700;
-          }
+          if (!pinch.active && Math.abs(d - pinch.d0) > 12) startPinch(A, B);
+          if (pinch && pinch.active) updatePinch(A, B, d);
         }
         return;
       }
@@ -1370,7 +1446,7 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
     if (f) {
       fingers.delete(e.pointerId);
       if (pinch && (e.pointerId === pinch.a || e.pointerId === pinch.b)) {
-        if (pinch.active) { const o = fingers.get(pinch.a === e.pointerId ? pinch.b : pinch.a); if (o) o.used = true; faceUntil = performance.now() + 700; }
+        if (pinch.active) { const o = fingers.get(pinch.a === e.pointerId ? pinch.b : pinch.a); if (o) o.used = true; faceUntil = performance.now() + 700; endPinch(); }
         pinch = null;
       }
       if (!press || press.id !== e.pointerId) {
@@ -1474,7 +1550,7 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
     const dt = Math.min(0.5, (now - last) / 1000);
     last = now; // 卡頓時也照真實時間回彈
     const prevSq = sq.v,
-      prevPull = pull.o.length(),
+      prevPull = pull.o.length() + pull2.o.length(),
       prevDent = dents.reduce((a, d) => a + d.d, 0);
     const tau = Math.max(0.05, P.rebound / 4.5); // 回彈：大約 rebound 秒回到原狀
     const relax = 1 - Math.exp(-dt / tau);
@@ -1499,6 +1575,8 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
     // 按住超過一下下、沒移動：變成捏
     if (press && press.mode === "wait" && now - press.t > 220) {
       press.mode = "squeeze";
+      U.uSqAxis.value.set(0, 1, 0);   // 單指長按：照原本上下壓扁
+      U.uSqC.value.set(0, 0.05, 0);
       sq.hold = true;
       sq.t0 = now;
       press.dent = addDent(
@@ -1554,7 +1632,7 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
     dents.forEach((d, i) => {
       if (d.grow) {
         d.d += (d.target - d.d) * Math.min(1, dt * 18);
-        if (Math.abs(d.target - d.d) < 1e-3 && !(press && press.dent === d))
+        if (Math.abs(d.target - d.d) < 1e-3 && !(press && press.dent === d) && !d.hold)
           d.grow = false;
       } else {
         if (d.x0 == null) {
@@ -1571,6 +1649,7 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
     // 泛紅：捏住、拉住的時候那一點一直變紅；停手 blushHold 秒後慢慢退
     if (press && press.mode === "squeeze") addBlush(press.local, P.blushRate * dt);
     if (pull.active) addBlush(pull.g, P.blushRate * dt);
+    if (pull2.active) addBlush(pull2.g, P.blushRate * dt);   // 兩指捏／拉：第二根手指的地方也紅
     if (((press && press.mode === "squeeze") || (pinch && pinch.active && pinchT > 0)) && P.blush > 0) {
       blushAll.a = Math.min(1, blushAll.a + P.blushSqueeze * dt);
       blushAll.last = now;
@@ -1584,26 +1663,26 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
     glassU.uBlushR.value = P.blushRadius;
     glassU.uBlushCol.value.copy(raw(P.blushColor));
     glassU.uBlushK.value = P.blush;
-    // 拉：拉的時候跟手，放開慢慢縮回去
-    if (pull.active) {
-      pull.o.lerp(pull.target, Math.min(1, dt * 14));
-      pull.x0 = null;
-    } else {
-      if (pull.x0 == null) {
-        pull.x0 = pull.o.length();
-        pull.u.set(0, 0, 0);
-      }
-      for (const k of ["x", "y", "z"]) {
-        // 三個方向各自彈（用總長度決定阻尼）
-        const len = pull.o.length(),
-          sc = len > 1e-6 ? Math.abs(pull.o[k]) / len : 0;
-        [pull.o[k], pull.u[k]] = relaxSpring(
-          pull.o[k],
-          pull.u[k],
-          pull.x0 * (sc || 1),
-        );
+    // 拉：拉的時候跟手，放開慢慢縮回去（兩個拉的點各自算）
+    for (const pl of [pull, pull2]) {
+      if (pl.active) {
+        pl.o.lerp(pl.target, Math.min(1, dt * 14));
+        pl.x0 = null;
+      } else {
+        if (pl.x0 == null) {
+          pl.x0 = pl.o.length();
+          pl.u.set(0, 0, 0);
+        }
+        for (const k of ["x", "y", "z"]) {
+          // 三個方向各自彈（用總長度決定阻尼）
+          const len = pl.o.length(),
+            sc = len > 1e-6 ? Math.abs(pl.o[k]) / len : 0;
+          [pl.o[k], pl.u[k]] = relaxSpring(pl.o[k], pl.u[k], pl.x0 * (sc || 1));
+        }
       }
     }
+    U.uPullG2.value.copy(pull2.g);
+    U.uPullO2.value.copy(pull2.o);
     U.uPullG.value.copy(pull.g);
     U.uPullO.value.copy(pull.o);
     U.uPullR.value = P.pullRadius;
@@ -1624,7 +1703,7 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
     if (opts.onFrame && dt > 0)
       opts.onFrame(dt, {
         squeezeVel: (sq.v - prevSq) / dt,
-        pullVel: (pull.o.length() - prevPull) / dt,
+        pullVel: (pull.o.length() + pull2.o.length() - prevPull) / dt,
         dentVel: (dents.reduce((a, d) => a + d.d, 0) - prevDent) / dt,
         mode: press ? press.mode : null, // 正在做什麼（音效用：長按、拉伸一段時間後淡出）
       });
