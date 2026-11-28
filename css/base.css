@@ -15,13 +15,7 @@ body.theme-line {
 
 /* ---------- 導覽列：跟首頁一樣，底下一條黑色細線 ---------- */
 .theme-line .nav {
-  position: relative;
-  border-bottom: 1px solid var(--ink-900);
-}
-/* 遊戲頁、關於我們：導覽列下面不要黑線 */
-.game-page .nav,
-.about-page .nav {
-  border-bottom: 0;
+  position: relative;          /* 導覽列下面不加黑線（全站統一） */
 }
 .theme-line .menu a:not(.cart-button) {
   position: relative;
