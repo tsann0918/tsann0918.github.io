@@ -774,12 +774,8 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
       [0.3, -0.18],
       [0.5, 0.12],
     ].map(([x, y]) => new THREE.Vector3(x, y, 0));
-    return new THREE.TubeGeometry(
-      new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0.1),
-      60,
-      0.085,
-      10,
-    );
+    // 圓管＋兩端半球圓頭（原本兩端沒封口，看得到裡面中空）
+    return capTubeGeo(THREE, new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0.1), 60, 0.085, 12);
   }
   function miniHeart() {
     const s = new THREE.Shape();
