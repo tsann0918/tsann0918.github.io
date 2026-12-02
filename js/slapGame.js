@@ -10,7 +10,6 @@
    ========================================================= */
 import { createFrogSlap } from './frogSlap.js';
 import { createScore3D } from './score3d.js';
-import { createCancanLevel } from './cancanLevel.js';   // 第二關：康康舞曲節拍打擊
 import { fmt, STAGE_TEXT, MODE_TEXT, loadScores, addScore, sortScores, syncAndLoad, statusText } from './slapScores.js';
 
 /* ---------- 可以自己調的參數 ---------- */
@@ -116,13 +115,14 @@ const fx = $("fx"), flash = $("flash"), banner = $("banner"), countdownEl = $("c
 const scoreEl = $("score"), timeEl = $("time"), stageNumEl = $("stageNum"), stageBar = $("stageBar"), stagePill = $("stagePill");
 const comboBox = $("comboBox"), comboNum = $("comboNum"), comboMult = $("comboMult"), comboBar = $("comboBar").firstElementChild;
 const startForm = $("startForm"), startBtn = $("startBtn"), nameInput = $("nameInput"), nameHint = $("nameHint");
-const playerNameEl = $("playerName"), nextBtn = $("nextBtn"), againBtn = $("againBtn"), exitBtn = $("exitBtn");
+const playerNameEl = $("playerName"), againBtn = $("againBtn"), exitBtn = $("exitBtn");
+let shareData = null;                           // 這一局要分享的資料（成績圖用）
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const MOUSE_TEST = new URLSearchParams(location.search).has("mouse");   // 網址加 ?mouse：不開鏡頭，用滑鼠拖曳測試
 const STAGE4_TEST = new URLSearchParams(location.search).has("stage4");
-const L2_TEST = new URLSearchParams(location.search).has("l2");          // 網址加 ?l2：倒數完直接進第二關（測試用）
-const SKIP_L2 = new URLSearchParams(location.search).has("nol2");        // 網址加 ?nol2：只玩第一關（測試用）  // 網址加 ?stage4：開始後直接跳到階段 4（測試用）
+const SHORT_TEST = new URLSearchParams(location.search).has("short");   // 網址加 ?short：一局只有 5 秒（測試結算頁用）
+// 網址加 ?stage4：開始後直接跳到階段 4（測試用）
 // 階段 4 的星星眼：綠 → 藍 → 粉三色漸層星（定案；另一款 'lime' 是螢光綠立體星）
 const STAR_STYLE = "gradient";
 // 階段 4 泡泡邊光的四色比例 [綠, 桃紅, 淡粉, 藍]：定案用粉色比例高的版本
@@ -140,7 +140,15 @@ window.__frog = frog;                           // 方便在主控台調整
 // 初始頁的大青蛙、結算頁「這一局的青蛙」：透明背景，轉頭看滑鼠，點牠會被打一下（只是好玩，不計分）
 const decoFrogOpts = { background: "none", lookAtPointer: true, roundTime: 0, stage2At: Infinity, stage3At: Infinity, stage4At: Infinity, starStyle: STAR_STYLE, bubblePalette: BUBBLE_PALETTE, bubbleSolid: true, overscan: 1.8,
                        fx: !reduceMotion, cameraDist: 4.3, cameraLift: -0.05, knock: 14, shake: 0 };
-const heroFrog = createFrogSlap($("heroFrog"), { ...decoFrogOpts, cameraDist: 3.5 });   // 鏡頭拉到最近（3.5 是 frogSlap 允許的最近距離）
+// 初始頁的大青蛙：背景是「青蛙後面那塊網頁」（白底＋大標題），玻璃會折射出後面的字
+const heroBg = document.createElement("canvas");
+// 自發光調低、玻璃加厚：後面的字比較看得出來、折射比較明顯（液態玻璃）
+// 大青蛙透出後面的字：玻璃後面放一張「青蛙底下那塊網頁」的圖（大標題＋右邊那一欄）
+// HERO_THICK＝玻璃厚度：0＝字原地透出來、不扭曲（現在）；0.15 左右＝液態玻璃折射（字會被推開、邊緣有彩虹）
+const HERO_REFRACT = true, HERO_THICK = 0;
+const heroFrog = createFrogSlap($("heroFrog"), HERO_REFRACT
+  ? { ...decoFrogOpts, cameraDist: 3.5, background: "page", bgCanvas: heroBg, glow: 0.08, thickness: HERO_THICK }
+  : { ...decoFrogOpts, cameraDist: 3.5 });   // 鏡頭拉到最近（3.5 是 frogSlap 允許的最近距離）
 
 /* 大青蛙墊在字後面（初始頁、結算頁共用）：
    上緣離導覽列 24px、下緣離下面那條線 24px、水平置中對齊那一排 */
@@ -162,28 +170,172 @@ function layoutFrogBehind(el, box, lineEl) {
     width: `${W}px`, height: `${H}px`,
   });
 }
+// 把青蛙畫布底下那塊網頁畫進 heroBg：白底＋大標題每一行（位置、寬度照網頁上量到的，一比一對齊）
+function drawHeroBg() {
+  if (!HERO_REFRACT) return;
+  const cv = heroFrog.canvas;
+  if (!cv || !cv.isConnected) return;
+  const r = cv.getBoundingClientRect();
+  if (r.width < 2 || r.height < 2) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  heroBg.width = Math.round(r.width * dpr); heroBg.height = Math.round(r.height * dpr);
+  const x = heroBg.getContext("2d");
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  x.fillStyle = getComputedStyle(document.body).backgroundColor || "#fff";
+  if (/rgba\(0, 0, 0, 0\)|transparent/.test(x.fillStyle)) x.fillStyle = "#fff";
+  x.fillRect(0, 0, r.width, r.height);
+  drawSideInto(x, r);                            // 右邊那一欄（教學／排行榜／開始）也畫進去：青蛙疊在它上面時折射得到
+  for (const span of document.querySelectorAll(".g-title-en, .g-title-zh")) {
+    const cs = getComputedStyle(span);
+    x.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    x.fillStyle = cs.color; x.textBaseline = "middle";
+    // 每一行是 <br> 隔開的一個文字節點：用 Range 量出它在網頁上的位置
+    [...span.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).forEach(n => {
+      const t = n.textContent.trim(), rg = document.createRange(); rg.selectNodeContents(n);
+      const lr = rg.getBoundingClientRect(); if (!lr.width) return;
+      const mw = x.measureText(t).width || 1;
+      x.save();
+      x.translate(lr.left - r.left, lr.top - r.top + lr.height / 2);
+      x.scale(lr.width / mw, 1);                    // 寬度跟網頁上的字一樣（字寬設定不同也對得上）
+      x.fillText(t, 0, 0);
+      x.restore();
+    });
+  }
+  heroFrog.refreshBg();
+}
+// 把右邊那一欄畫成圖：底色、框線、底線、文字、輸入框的字（簡化版，只給折射用）
+function drawSideInto(x, r) {
+  const side = document.querySelector(".g-lobby .g-side");
+  if (!side) return;
+  const rr = (k) => [k.left - r.left, k.top - r.top, k.width, k.height];
+  const clear = (c) => !c || c === "transparent" || /rgba\([^)]*,\s*0\)$/.test(c);
+  for (const el of [side, ...side.querySelectorAll("*")]) {
+    if (!el.getClientRects().length) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === "hidden" || cs.display === "none" || +cs.opacity === 0) continue;
+    const b = el.getBoundingClientRect(); if (!b.width || !b.height) continue;
+    // 在會捲動的名單裡：只畫露出來的那一段（被捲走、藏起來的列不畫）
+    const box = el.closest(".g-list");
+    x.save();
+    if (box && box !== el) { const k = box.getBoundingClientRect(); x.beginPath(); x.rect(k.left - r.left, k.top - r.top, k.width, k.height); x.clip(); }
+    drawOne(el, cs, b);
+    x.restore();
+  }
+  function drawOne(el, cs, b) {
+    const [bx, by, bw, bh] = rr(b), rad = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, bh / 2, bw / 2);
+    if (!clear(cs.backgroundColor)) { x.fillStyle = cs.backgroundColor; x.beginPath(); x.roundRect(bx, by, bw, bh, rad); x.fill(); }
+    const bt = parseFloat(cs.borderTopWidth), bb = parseFloat(cs.borderBottomWidth), bl = parseFloat(cs.borderLeftWidth), br = parseFloat(cs.borderRightWidth);
+    if (bt && bb && bl && br && cs.borderTopStyle !== "none") {
+      x.strokeStyle = cs.borderTopColor; x.lineWidth = bt; x.beginPath(); x.roundRect(bx + bt / 2, by + bt / 2, bw - bt, bh - bt, Math.max(0, rad - bt / 2)); x.stroke();
+    } else {
+      x.fillStyle = cs.borderBottomColor;
+      if (bb && cs.borderBottomStyle !== "none") x.fillRect(bx, by + bh - bb, bw, bb);
+      if (bt && cs.borderTopStyle !== "none") { x.fillStyle = cs.borderTopColor; x.fillRect(bx, by, bw, bt); }
+    }
+    if (el.tagName === "INPUT") {
+      const t = el.value || el.placeholder; if (!t) return;
+      x.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; x.letterSpacing = cs.letterSpacing;
+      x.fillStyle = el.value ? cs.color : "#5f5f5f"; x.textBaseline = "middle";
+      x.fillText(t, bx + parseFloat(cs.paddingLeft), by + bh / 2);
+      return;
+    }
+    for (const n of el.childNodes) {
+      if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+      const rg = document.createRange(); rg.selectNodeContents(n);
+      const lr = rg.getBoundingClientRect(); if (!lr.width) continue;
+      x.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; x.letterSpacing = cs.letterSpacing;
+      x.fillStyle = cs.color; x.textBaseline = "middle";
+      const t = n.textContent.trim(), mw = x.measureText(t).width || 1;
+      x.save(); x.translate(lr.left - r.left, lr.top - r.top + lr.height / 2); x.scale(lr.width / mw, 1); x.fillText(t, 0, 0); x.restore();
+    }
+  }
+  x.letterSpacing = "0px";
+}
+// 右邊那一欄有變（打開／收起、排行榜更新、打字、切換模式）：下一格重畫折射用的圖
+{
+  let queued = false;
+  const redraw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; drawHeroBg(); }); };
+  const side = document.querySelector(".g-lobby .g-side");
+  if (side) {
+    new MutationObserver(redraw).observe(side, { subtree: true, childList: true, characterData: true, attributes: true });
+    side.addEventListener("input", redraw); side.addEventListener("change", redraw);
+    side.addEventListener("transitionend", redraw); side.addEventListener("animationend", redraw, true);
+  }
+}
+// 大青蛙疊在所有東西上面，但不擋住下面的按鈕：點下去時看有沒有點到青蛙本身，有才打青蛙
+{
+  const lobby = $("lobby");
+  let ate = false;
+  lobby.addEventListener("pointerdown", (e) => {
+    ate = false;
+    if (document.body.dataset.view !== "lobby" || e.button !== 0) return;
+    if (!heroFrog.hitTest(e.clientX, e.clientY)) return;
+    ate = true; e.preventDefault(); e.stopPropagation();
+    heroFrog.slapAt(e.clientX, e.clientY);
+  }, true);
+  lobby.addEventListener("click", (e) => { if (ate) { e.preventDefault(); e.stopPropagation(); ate = false; } }, true);
+  lobby.addEventListener("pointermove", (e) => { lobby.style.cursor = heroFrog.hitTest(e.clientX, e.clientY) ? "pointer" : ""; });
+}
+if (document.fonts) document.fonts.ready.then(() => requestAnimationFrame(drawHeroBg));
 const HERO_ASPECT = 1.18;  // 青蛙本身的寬高比
 const HERO_SCALE = 1.2;    // 框比青蛙大多少
 const HERO_DY = 0.019;     // 青蛙在框裡稍微偏上，框往下挪一點補回來
-const layoutHeroFrog = () => layoutFrogBehind($("heroFrog"), document.querySelector(".g-intro"), document.querySelector(".g-intro .g-steps"));
+// 初始頁的大青蛙：放在畫面正中間、疊在所有東西前面，大小跟首頁捏捏青蛙一樣；
+// 手機、直拿的平板改成排在標題下面，大小交給 CSS
+const LOBBY_STACK = "(max-width: 760px), (orientation: portrait) and (max-width: 1100px)";
+function layoutHeroFrog() {
+  const el = $("heroFrog"), box = $("lobby");
+  if (!el || !box || !box.offsetParent) return;
+  if (matchMedia(LOBBY_STACK).matches) {
+    for (const k of ["top", "left", "width", "height"]) el.style[k] = "";
+    requestAnimationFrame(drawHeroBg);
+    return;
+  }
+  const bw = box.clientWidth, bh = box.clientHeight;
+  // 跟首頁捏捏青蛙一樣大：青蛙寬＝畫面寬的 60%，但不超過高度的 1.048 倍（矮螢幕時照高度縮小）
+  // 0.952：青蛙在 3D 框裡實際畫出來比算的小一點，先放大補回來
+  const A = Math.min(bw * 0.6, bh * 1.048);
+  let h = A / 0.952 / HERO_ASPECT;
+  const w = h * HERO_ASPECT;
+  const cx = bw * 0.5, cy = bh * 0.5;   // 正中間
+  const H = h * HERO_SCALE, W = w * HERO_SCALE;
+  Object.assign(el.style, { top: `${cy - H / 2 + H * HERO_DY}px`, left: `${cx - W / 2}px`, width: `${W}px`, height: `${H}px` });
+  requestAnimationFrame(drawHeroBg);   // 等畫布跟著新大小排好再畫
+}
 const layoutFrogs = layoutHeroFrog;
+// 一進到遊戲頁：大青蛙先被呼一巴掌＋巴掌聲（開場；減少動態時不打）
+// 瀏覽器規定：使用者還沒點過頁面時不能自動出聲，這時就只打不出聲
+if (!reduceMotion) setTimeout(() => {
+  if (document.body.dataset.view !== "lobby") return;
+  heroFrog.slapHand("right", 0.85, 0.5);          // 巴掌聲由下面的 slapSoundOn 負責
+}, 900);
 layoutFrogs();
-new ResizeObserver(layoutHeroFrog).observe(document.querySelector(".g-intro"));
+// 初始頁一屏的高度＝螢幕高度扣掉導覽列（手機導覽列會換行變高）
+{
+  const nav = document.querySelector(".nav");
+  const setNavH = () => document.documentElement.style.setProperty("--nav-h", `${nav ? nav.offsetHeight : 64}px`);
+  setNavH(); if (nav) new ResizeObserver(setNavH).observe(nav);
+}
+new ResizeObserver(layoutHeroFrog).observe($("lobby"));
 window.addEventListener("resize", layoutFrogs);
 if (document.fonts) document.fonts.ready.then(layoutFrogs);
-const resFrog = createFrogSlap($("resFrog"), { ...decoFrogOpts, cameraDist: 3.5, overscan: 3.2 });   // 推薦項目左邊的小青蛙：畫布放大 3.2 倍，打擊光環、星星不會被切掉
-const resScore3d = createScore3D($("resScore3d"));   // 結算頁的 3D 立體分數
-// 第二關：康康舞曲（第一關結束後接著玩）
-const cancan = createCancanLevel({
-  root: $("cancan"),
-  getAudio: () => { unlockAudio(); return ac; },
-  mode: () => gameMode,
-  handLandmarker: () => (MOUSE_TEST ? null : handLandmarker),
-  video,
-  swapHand: CONFIG.SWAP_HANDEDNESS,
-  onEnd: stats => showResult(stats),
-  onExit: () => { roundId++; resetFrog(); goToLobby(false); }   // 中途離開：不記成績
-});
+const resFrog = createFrogSlap($("resFrog"), { ...decoFrogOpts, cameraDist: 4.6, overscan: 1.4 });   // 結算頁左邊的大青蛙：畫布放大 1.4 倍，打擊光環、星星不會被切掉
+// 裝飾用的青蛙（大廳大青蛙、結算頁小青蛙、頒獎台青蛙）被打：巴掌聲＋呱一聲，越大力聲音越高
+// （瀏覽器規定使用者點過頁面之後才能出聲；還不能出聲時就只打不出聲）
+function slapSoundOn(f) {
+  f.onSlap(ev => {
+    try { unlockAudio(); } catch (e) { return; }
+    if (!ac || ac.state !== "running") return;
+    const tier = Math.min(2, Math.round((ev.strength || 0.5) * 2));
+    playSound("hit", tier);
+    setTimeout(() => playSound("croak", tier), 70);
+  });
+}
+slapSoundOn(heroFrog);
+slapSoundOn(resFrog);
+// 結算頁的 3D 推薦名稱：跟原本 3D 分數同一套彩虹玻璃字（跟著青蛙階段變），置中、點一下彈一下
+const RECO_FONT = { fontUrl: "img/3d/reco-text.json", chars: "", align: "center", cap: 0.88 };
+const recoName3d = createScore3D($("recoName3d"), RECO_FONT);
 
 /* ---------- 遊戲狀態 ---------- */
 let handLandmarker = null;
@@ -284,6 +436,7 @@ function animatePodium(ol, scores) {
 // 第一名頭上不時冒出小愛心（畫面切走就停）
 const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.6.7-1.4 2.2-2.6 4.3-2.6 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg>';
 function startHearts(ol) {
+  if (ol.id === "podium" || ol.id === "resPodium") return;   // 黑白排行榜不冒愛心
   const li = ol.querySelector(".p1");
   if (!li || li.dataset.empty === "1" || reduceMotion) return;
   ol._hearts = setInterval(() => {
@@ -932,6 +1085,7 @@ function podiumFrog(olId, rank, compact) {
     el.setAttribute("role", "img");
     el.setAttribute("aria-label", ["", "第一名：透明泡泡青蛙", "第二名：粉紅愛心青蛙", "第三名：腫臉青蛙"][rank]);
     const frog = createFrogSlap(el, { ...decoFrogOpts, overscan: 1.6, cameraDist: 4.3 });
+    slapSoundOn(frog);
     frog.setStage(CONFIG.PODIUM_STAGE[rank], true);
     podiumFrogs[key] = { el, frog };
   }
@@ -955,16 +1109,16 @@ function renderPodium(ol, sorted, meId, compact) {
     const li = document.createElement("li");
     li.className = `p${rank}` + (r && r.id === meId ? " is-me" : "");
     li.innerHTML = `<p class="pd-name"></p><p class="pd-combo"></p>${podiumBlock(hs[rank], rank)}`;
-    const frogEl = podiumFrog(ol.id, rank, compact);
-    frogEl.style.opacity = "";
-    li.prepend(frogEl);
+    const lobbyPodium = ol.id === "podium" || ol.id === "resPodium";   // 大廳、結算頁：黑白極簡，不放青蛙
+    const frogEl = lobbyPodium ? null : podiumFrog(ol.id, rank, compact);
+    if (frogEl) { frogEl.style.opacity = ""; li.prepend(frogEl); }
     // 名字用 textContent 放，名字裡的符號不會被當成程式
     li.querySelector(".pd-name").textContent = r ? r.name + (r.id === meId ? "（你）" : "") : "等你上榜";
     if (r) li.querySelector(".pd-name").appendChild(modeTag(r));
     li.querySelector(".pd-combo").textContent = r ? `最高連擊 ${r.maxCombo}` : " ";
     li.querySelector(".pd-rank").textContent = RANK_LABEL[rank] + (r && r.id === meId ? "　・　你" : "");
     li.querySelector(".pd-score").textContent = r ? fmt(r.score) : "-";
-    if (!r) { li.querySelector(".pd-frog").style.opacity = "0.25"; li.dataset.empty = "1"; }
+    if (!r) { if (frogEl) frogEl.style.opacity = "0.25"; li.dataset.empty = "1"; }
     ol.appendChild(li);
   });
 }
@@ -1006,18 +1160,35 @@ function renderLobbyBoard(list, animate) {
   $("boardStatus").textContent = statusText();
   if (sig === lobbySig && !animate) return;     // 名單沒變就不重畫（避免動畫重播）
   lobbySig = sig;
-  renderPodium($("podium"), sorted, null, false);
+  renderPodium($("podium"), sorted, null, true);
   renderList($("boardList"), sorted, null, 10);
   $("boardInfo").textContent = boardSummary(list);
-  animatePodium($("podium"), sorted.slice(0, 3).map(r => r.score).concat([null, null, null]).slice(0, 3));
-  animateList($("boardList"));
+  lobbyTop3 = sorted.slice(0, 3).map(r => r.score).concat([null, null, null]).slice(0, 3);
+  if (!$("accBoardBody").hidden) { animatePodium($("podium"), lobbyTop3); animateList($("boardList")); }   // 排行榜收著的時候，等打開再播
 }
+let lobbyTop3 = [null, null, null], resTop3 = [null, null, null];
+
+/* ---------- 初始頁右上：遊戲教學／排行榜，一次只開一個 ---------- */
+function openAcc(id) {
+  const group = $(id).closest(".g-acc");
+  group.querySelectorAll(".g-acc-item").forEach(item => {
+    const on = item.id === id && !item.classList.contains("is-open");
+    item.classList.toggle("is-open", on);
+    item.querySelector(".g-acc-head").setAttribute("aria-expanded", on);
+    const body = item.querySelector(".g-acc-body");
+    body.hidden = !on;
+    if (on && !reduceMotion) body.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: "ease-out" });
+  });
+  if (id === "accBoard" && !$("accBoardBody").hidden) { animatePodium($("podium"), lobbyTop3); animateList($("boardList")); }
+  if (id === "resBoard" && !$("resBoardBody").hidden) { animatePodium($("resPodium"), resTop3); animateList($("resList")); }
+}
+document.querySelectorAll("button.g-acc-head").forEach(btn => btn.addEventListener("click", () => openAcc(btn.closest(".g-acc-item").id)));
 
 function renderResultBoard(list, meId, animate) {
   const sorted = sortScores(list);
   renderPodium($("resPodium"), sorted, meId, true);
   renderList($("resList"), sorted, meId, 5);
-  if (animate) {
+  if (animate && !$("resBoardBody").hidden) {
     animatePodium($("resPodium"), sorted.slice(0, 3).map(r => r.score).concat([null, null, null]).slice(0, 3));
     animateList($("resList"), 900);
   } else {
@@ -1027,6 +1198,8 @@ function renderResultBoard(list, meId, animate) {
   $("resBoardInfo").textContent = boardSummary(list);
   const rank = sorted.findIndex(r => r.id === meId) + 1;
   $("resRank").textContent = rank ? `第 ${rank} 名` : "-";
+  if (shareData) shareData.r = rank;
+  resTop3 = sorted.slice(0, 3).map(r => r.score).concat([null, null, null]).slice(0, 3);
 }
 
 async function refreshLobbyBoard() {
@@ -1043,18 +1216,18 @@ let currentResult = null;                       // 目前結算頁顯示的是�
 function stopAutoReturn() {
   clearInterval(returnTimer);
   returnTimer = null;
-  nextBtn.textContent = "換下一位玩家";
+  $("againCount").textContent = "";
 }
 
 function startAutoReturn() {
   stopAutoReturn();
   let left = CONFIG.AUTO_RETURN_SECONDS;
   if (!left) return;
-  nextBtn.textContent = `換下一位玩家（${left}）`;
+  $("againCount").textContent = `（${left}）`;
   returnTimer = setInterval(() => {
     left--;
     if (left <= 0) goToLobby(true);
-    else nextBtn.textContent = `換下一位玩家（${left}）`;
+    else $("againCount").textContent = `（${left}）`;
   }, 1000);
 }
 
@@ -1080,8 +1253,68 @@ function goToLobby(clearName) {
 
 // 結算頁上動了滑鼠或鍵盤，就不要自動跳走
 ["pointerdown", "keydown"].forEach(ev => $("result").addEventListener(ev, stopAutoReturn));
-nextBtn.addEventListener("click", () => goToLobby(true));
-againBtn.addEventListener("click", () => { stopAutoReturn(); startGame(); });
+// 再玩一次：回大廳、名字清空（展場輪流玩，下一位直接輸入自己的名字）
+againBtn.addEventListener("click", () => goToLobby(true));
+
+/* =========================================================
+   分享：QR code → 手機打開這一局的成績圖（成績寫在網址裡，不用資料庫）
+   ========================================================= */
+// 網址：在 GitHub Pages 上就用目前的網址；在電腦本機測試時改用線上網址，手機才打得開
+const SHARE_BASE = "https://tsann0918.github.io/game.html";
+const b64u = {
+  enc: (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""),
+  dec: (str) => new TextDecoder().decode(Uint8Array.from(atob(str.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))),
+};
+function shareUrl() {
+  const base = /github\.io$/.test(location.hostname) ? location.origin + location.pathname : SHARE_BASE;
+  return `${base}#card=${b64u.enc(JSON.stringify(shareData))}`;
+}
+let qrLib = null;
+function loadQr() {
+  if (window.qrcode) return Promise.resolve(window.qrcode);
+  if (!qrLib) qrLib = new Promise((ok, no) => {
+    const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";
+    sc.onload = () => ok(window.qrcode); sc.onerror = no;
+    document.head.appendChild(sc);
+  });
+  return qrLib;
+}
+async function drawQr(url) {
+  const cv = $("shareQr"), x = cv.getContext("2d");
+  x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height);
+  try {
+    const qrcode = await loadQr();
+    const q = qrcode(0, "M"); q.addData(url, "Byte"); q.make();
+    const n = q.getModuleCount(), quiet = 4, cell = Math.floor(cv.width / (n + quiet * 2)), off = Math.floor((cv.width - cell * n) / 2);
+    x.fillStyle = "#000";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect(off + c * cell, off + r * cell, cell, cell);
+    $("shareMsg").textContent = "";
+  } catch (e) {
+    $("shareMsg").textContent = "QR code 載入失敗，可以改用「複製連結」。";
+  }
+}
+let shareReturnFocus = null;
+function openShare() {
+  if (!shareData) return;
+  stopAutoReturn();
+  shareReturnFocus = document.activeElement;
+  $("shareDlg").hidden = false;
+  drawQr(shareUrl());
+  $("shareClose").focus();
+}
+function closeShare() {
+  $("shareDlg").hidden = true;
+  if (shareReturnFocus) shareReturnFocus.focus();
+}
+$("shareBtn").addEventListener("click", openShare);
+$("shareClose").addEventListener("click", closeShare);
+$("shareDlg").addEventListener("click", (e) => { if (e.target === $("shareDlg")) closeShare(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("shareDlg").hidden) closeShare(); });
+$("shareCopy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(shareUrl()); $("shareMsg").textContent = "連結已複製"; }
+  catch (e) { $("shareMsg").textContent = shareUrl(); }
+});
 
 /* =========================================================
    初始化、開始與結束
@@ -1151,7 +1384,7 @@ async function startGame() {
   morphing = false;
   lastHitPos = null;
   resetFrog();
-  timeLeft = CONFIG.GAME_SECONDS;
+  timeLeft = SHORT_TEST ? 5 : CONFIG.GAME_SECONDS;
   setScoreNow(0);
   timeEl.textContent = timeLeft;
   timeEl.parentElement.classList.remove("urgent");
@@ -1165,7 +1398,6 @@ async function startGame() {
 
   if (!(await runStartCountdown(id))) return;
   running = true;
-  if (L2_TEST) { endGame(); return; }                                                 // 測試用：直接進第二關
   if (STAGE4_TEST) { score = CONFIG.STAGE4_AT; setScoreNow(score); setFrogStage(4); }   // 測試用
 
   clearInterval(countdownTimer);
@@ -1196,13 +1428,12 @@ function quitGame() {
 exitBtn.addEventListener("click", quitGame);
 
 // 結算頁進場：3D 大分數往上滾，四格數據依序跳出
-let resultScore = 0;                            // 結算頁顯示的總分（第一關＋第二關）
+let resultScore = 0;                            // 結算頁顯示的分數
 function playResultIntro() {
   const scoreSpan = $("resScore");
   countUp(scoreSpan, resultScore, 300, 1400);
   countUp($("resHits"), l1.hits, 900, 700, " 次");
   countUp($("resCombo"), l1.maxCombo, 1000, 700);
-  resScore3d.play(resultScore, 300, 1400);            // 3D 數字一起跳動累加
   if (reduceMotion) return;
   [...$("resStats").children].forEach((cell, i) => cell.animate(
     [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }],
@@ -1212,7 +1443,7 @@ function playResultIntro() {
 // 結算頁的 3D 青蛙：變成這一局最後的階段，左右各留一個掌痕（停一下再慢慢彈回）
 function setResultFrog(n) {
   resFrog.resetGame();
-  resScore3d.setStage(n);                       // 3D 分數的玻璃跟著青蛙的階段變
+  recoName3d.setStage(n);                       // 3D 推薦名稱的玻璃跟著青蛙的階段變
   if (n >= 2) resFrog.setStage(n);
   const hold = resFrog.params.holdTime;
   resFrog.params.holdTime = 1.6;
@@ -1226,31 +1457,25 @@ function recommend(s) {
   return [...CONFIG.PRODUCTS].sort((a, b) => b.minScore - a.minScore).find(p => s >= p.minScore) || CONFIG.PRODUCTS[0];
 }
 
-// 第一關結束 → 進第二關（康康舞曲）；第二關打完才出結算
-let l1 = null;                                  // 第一關的成績
+// 遊戲結束 → 結算
+let l1 = null;                                  // 這一局的成績
 function endGame() {
   running = false;
   timeEl.parentElement.classList.remove("urgent");
   clearInterval(countdownTimer);
   breakCombo(false);
   l1 = { score, hits, maxCombo, stage: frogStage };
-  if (SKIP_L2) { showResult(null); return; }
-  setView("cancan");
-  cancan.start();
+  showResult();
 }
 
-// 兩關都打完：記錄成績、顯示結算頁（l2＝第二關的成績；null＝沒玩第二關）
-function showResult(l2) {
-  const total = l1.score + (l2 ? l2.score : 0);
+// 記錄成績、顯示結算頁
+function showResult() {
+  const total = l1.score;
   resultScore = total;
   // 記錄這一場的成績（先存本機，有設定線上資料庫的話再補傳）
   const record = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    name: playerName, score: total, hits: l1.hits, maxCombo: l1.maxCombo, stage: l1.stage, mode: gameMode, t: Date.now(),
-    l1Score: l1.score,
-    l2: l2 ? { score: l2.score, perfect: l2.perfect, good: l2.good, miss: l2.miss, wrong: l2.wrong, extra: l2.extra,
-               maxCombo: l2.maxCombo, total: l2.total, meanAbsMs: l2.meanAbsMs,
-               byType: Object.fromEntries(Object.entries(l2.byType).map(([k, v]) => [k, [v.hit, v.total]])) } : null
+    name: playerName, score: total, hits: l1.hits, maxCombo: l1.maxCombo, stage: l1.stage, mode: gameMode, t: Date.now()
   };
   const local = addScore(record);
   currentResult = record.id;
@@ -1260,6 +1485,8 @@ function showResult(l2) {
   $("resStage").textContent = STAGE_TEXT[l1.stage];
   const p = recommend(total);
   $("recoName").textContent = p.name;
+  recoName3d.show(p.name);
+  shareData = { n: playerName, s: total, h: l1.hits, c: l1.maxCombo, g: l1.stage, p: CONFIG.PRODUCTS.indexOf(p), r: 0 };
   $("recoDesc").textContent = p.desc;
   const reco = $("recoLink");
   reco.href = p.url;
@@ -1294,7 +1521,6 @@ function showResult(l2) {
 /* ---------- 大廳：選遊玩模式（說明文字跟著換） ---------- */
 function applyModeCopy() {
   const c = MODE_COPY[gameMode];
-  $("gameDesc").textContent = c.desc;
   $("step2Title").textContent = c.step2[0];
   $("step2Sub").textContent = c.step2[1];
   document.querySelectorAll('input[name="playMode"]').forEach(r => { r.checked = r.value === gameMode; });
@@ -1314,3 +1540,83 @@ updateStageHud();
 startForm.addEventListener("submit", e => { e.preventDefault(); startGame(); });
 nameInput.addEventListener("input", () => { nameHint.textContent = ""; });
 refreshLobbyBoard();
+
+/* =========================================================
+   成績圖：手機掃分享的 QR code 打開 game.html#card=…
+   照結算畫面的版面，在手機上重畫成一張圖（3D 青蛙＋3D 推薦名稱＋分數和數據），可以長按儲存
+   ========================================================= */
+if (location.hash.startsWith("#card=")) {
+  let d = null;
+  try { d = JSON.parse(b64u.dec(location.hash.slice(6))); } catch (e) { d = null; }
+  setView("card");
+  if (!d || !Number.isFinite(+d.s)) $("cardStatus").textContent = "這個成績連結好像壞掉了，去玩一局吧！";
+  else renderCard(d).catch((e) => { console.error(e); $("cardStatus").textContent = "成績圖做不出來，換個瀏覽器試試看。"; });
+}
+
+async function renderCard(d) {
+  const stageN = Math.min(4, Math.max(1, d.g | 0));
+  const prod = CONFIG.PRODUCTS[d.p] || recommend(+d.s);
+  const name = String(d.n || "無名氏").slice(0, 12);
+  // 3D：在畫面後面先畫出青蛙和推薦名稱（截圖要打開 preserve）
+  const cf = createFrogSlap($("cardFrog"), { ...decoFrogOpts, lookAtPointer: false, fx: false, cameraDist: 3.5, overscan: 1, preserve: true });
+  if (stageN >= 2) cf.setStage(stageN, true);
+  const cn = createScore3D($("cardName"), { ...RECO_FONT, preserve: true, floatAmp: 0 });
+  cn.setStage(stageN); cn.show(prod.name);
+
+  const FF = '"ZevHeiTC-N Web", "Noto Sans TC", sans-serif';
+  const stats = [["打中", `${fmt(+d.h || 0)} 次`], ["最高連擊", fmt(+d.c || 0)], ["青蛙最後", STAGE_TEXT[stageN]], ["名次", d.r ? `第 ${d.r} 名` : "-"]];
+  const texts = [`${name}，這回合得分`, fmt(+d.s), prod.desc, "FROGet", "tsann0918.github.io", ...stats.flat()].join("");
+  if (document.fonts) await Promise.all([400, 700, 900].map((w) => document.fonts.load(`${w} 40px ${FF}`, texts))).catch(() => {});
+  const t0 = performance.now();
+  while (!cn.isReady() && performance.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 100));
+  await new Promise((r) => setTimeout(r, 1500));   // 等青蛙、字的材質和光影穩定
+
+  // 合成：1600×900（畫 2 倍大，存起來比較清楚）
+  const W = 1600, H = 900, K = 2, cv = document.createElement("canvas");
+  cv.width = W * K; cv.height = H * K;
+  const x = cv.getContext("2d"); x.scale(K, K);
+  const PW = 536, PX = W - PW, PAD = 64, IN = 32;   // 右邊萊姆綠資訊欄
+  x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+  x.fillStyle = "#c8fa6e"; x.fillRect(PX, 0, PW, H);
+  // 左：FROGet、青蛙、3D 推薦名稱、說明
+  x.fillStyle = "#000"; x.textBaseline = "top";
+  x.font = `500 30px ${FF}`; x.letterSpacing = "4px"; x.fillText("FROGet", PAD, 40); x.letterSpacing = "0px";
+  const LW = PX - PAD * 2;
+  const fc = cf.canvas, fr = fc.width / fc.height, fh = 500, fw = fh * fr;
+  x.drawImage(fc, PAD + (LW - fw) / 2, 100, fw, fh);
+  const nc = cn.canvas, nh = LW * nc.height / nc.width;
+  x.drawImage(nc, PAD, 620, LW, nh);
+  x.fillStyle = "#5f5f5f"; x.font = `400 24px ${FF}`;
+  let line = "", y = 620 + nh + 18;
+  for (const ch of prod.desc) {
+    if (x.measureText(line + ch).width > LW && line) { x.fillText(line, PAD, y); line = ""; y += 36; }
+    line += ch;
+  }
+  if (line) x.fillText(line, PAD, y);
+  // 右：標題、分數、數據
+  const RX = PX + IN, RW = PW - IN - PAD;
+  x.fillStyle = "#000"; x.font = `400 24px ${FF}`; x.fillText(`${name}，這回合得分`, RX, 40);
+  const sc = fmt(+d.s);
+  let fs = 150; x.font = `900 ${fs}px ${FF}`;
+  while (x.measureText(sc).width > RW && fs > 40) { fs -= 4; x.font = `900 ${fs}px ${FF}`; }
+  x.fillText(sc, RX, 96);
+  let ry = 96 + fs + 28;
+  x.fillRect(RX, ry, RW, 1.5);
+  x.font = `400 24px ${FF}`; x.textBaseline = "middle";
+  for (const [k, v] of stats) {
+    x.textAlign = "left"; x.fillText(k, RX, ry + 30);
+    x.textAlign = "right"; x.fillText(v, RX + RW, ry + 30);
+    ry += 60; x.fillRect(RX, ry, RW, 1.5);
+  }
+  x.textAlign = "left"; x.textBaseline = "alphabetic"; x.font = `400 20px ${FF}`;
+  x.fillText("呼青蛙巴掌　tsann0918.github.io", RX, H - PAD);
+
+  const url = cv.toDataURL("image/png");
+  const img = $("cardImg");
+  img.src = url; img.alt = `${name} 的成績：${sc} 分，${prod.name}`;
+  img.hidden = false; $("cardTip").hidden = false;
+  const dl = $("cardDownload"); dl.href = url; dl.hidden = false;
+  $("cardStatus").hidden = true;
+  $("cardStage").style.display = "none";            // 3D 不用再畫了
+  cn.destroy();
+}

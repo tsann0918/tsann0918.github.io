@@ -25,7 +25,72 @@ function fitTitle() {
   const longest = cols.map((c) => Math.max(...[...c.children].map((x) => x.getBoundingClientRect().width)));
   size = Math.min(size, (100 * w * 0.92) / (longest[0] + longest[1]));
   title.style.fontSize = `${Math.floor(size * 10) / 10}px`;
+  requestAnimationFrame(drawPage);   // 字的大小、位置變了：重畫給青蛙折射用的那張圖
 }
+
+// ---------- 液態玻璃：把青蛙後面那塊網頁（白底＋大字＋掉下來的膠囊）畫成一張圖，給果凍折射 ----------
+// 大字：每一行用 Range 量出它在網頁上的實際位置和寬度，一比一畫在 staticCv（字變了才重畫）
+// 膠囊：每一格照物理的位置疊上去（有動才重新上傳給青蛙）
+const staticCv = document.createElement('canvas'), pageCv = document.createElement('canvas');
+const PAGE_DPR = Math.min(devicePixelRatio || 1, 1.5);   // 折射用的圖不用太細（每一格要上傳，省一點）
+let pageW = 0, pageH = 0, pageDirty = true;
+function drawPage() {
+  const r = canvas.getBoundingClientRect();
+  if (r.width < 2 || r.height < 2) return;
+  pageW = r.width; pageH = r.height;
+  for (const c of [staticCv, pageCv]) { c.width = Math.round(r.width * PAGE_DPR); c.height = Math.round(r.height * PAGE_DPR); }
+  const x = staticCv.getContext('2d');
+  x.setTransform(PAGE_DPR, 0, 0, PAGE_DPR, 0, 0);
+  x.fillStyle = getComputedStyle(section).backgroundColor || '#fff';
+  if (/rgba\(0, 0, 0, 0\)|transparent/.test(x.fillStyle)) x.fillStyle = '#fff';
+  x.fillRect(0, 0, r.width, r.height);
+  const cs = getComputedStyle(title);
+  x.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  x.fillStyle = cs.color; x.textBaseline = 'middle';
+  for (const line of title.querySelectorAll('.sq-col > span')) {
+    const n = line.firstChild; if (!n || n.nodeType !== 3) continue;
+    const t = n.textContent, rg = document.createRange(); rg.selectNodeContents(n);
+    const lr = rg.getBoundingClientRect(); if (!lr.width) continue;
+    const mw = x.measureText(t).width || 1;
+    x.save();
+    x.translate(lr.left - r.left, lr.top - r.top + lr.height / 2);
+    x.scale(lr.width / mw, 1);                   // 寬度對齊網頁上的字（字寬設定 wdth 120 也對得上）
+    x.fillText(t, 0, 0);
+    x.restore();
+  }
+  pageDirty = true;
+}
+let capSig = '';
+function composePage() {
+  let f, rn; try { f = frog; rn = rain; } catch (e) { return; }   // 青蛙、膠囊還沒建好
+  if (!f || !f.setPageCanvas || !pageW) return;
+  const caps = rn && rn.snapshot ? rn.snapshot() : [];
+  const sig = caps.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)},${c.a.toFixed(3)},${c.o.toFixed(2)},${c.hov ? 1 : 0}`).join('|');
+  if (!pageDirty && sig === capSig) return;      // 都沒動：不用重新上傳
+  capSig = sig; pageDirty = false;
+  const x = pageCv.getContext('2d');
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.drawImage(staticCv, 0, 0);
+  x.setTransform(PAGE_DPR, 0, 0, PAGE_DPR, 0, 0);
+  if (caps.length) {
+    const cs = getComputedStyle(caps[0].el);
+    x.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    x.letterSpacing = cs.letterSpacing;
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 1;
+    for (const c of caps) {
+      x.save();
+      x.globalAlpha = c.o;
+      x.translate(c.x, c.y); x.rotate(c.a);
+      x.beginPath(); x.roundRect(-c.w / 2 + 0.5, -c.h / 2 + 0.5, c.w - 1, c.h - 1, c.h / 2);
+      x.fillStyle = c.hov ? '#e7ffc4' : '#fff'; x.fill();
+      x.strokeStyle = '#000'; x.stroke();
+      x.fillStyle = '#000'; x.fillText(c.t, 0, 1);
+      x.restore();
+    }
+  }
+  f.setPageCanvas(pageCv);
+}
+(function pageLoop() { requestAnimationFrame(pageLoop); composePage(); })();
 // 字型載入後才量得準
 (document.fonts ? document.fonts.ready : Promise.resolve()).then(fitTitle);
 // 第一屏高度＝螢幕高度扣掉導覽列的實際高度（手機的導覽列會換行變高）。

@@ -185,7 +185,8 @@ export function createFrogSlap(container, opt = {}) {
   }
 
   // ---------- 場景 ----------
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  // background 'page'：背景只給玻璃折射用、畫面上是透明的 → 要關掉 premultipliedAlpha，透明的地方才不會留下顏色
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: P.background !== 'page', preserveDrawingBuffer: !!P.preserve });   // preserve：可以截圖（成績圖用）
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;   // Neutral 保留螢光綠的飽和度
@@ -221,7 +222,20 @@ export function createFrogSlap(container, opt = {}) {
 
   // 玻璃後面的背景：'video'＝鏡頭畫面（左右鏡像、撐滿畫面，跟手部座標對齊）；其他＝彩色光斑
   const bgTint = { color: new THREE.Color('#000000'), amount: 0.25 };
-  const bg = P.background === 'video' && P.video ? (() => {
+  const bg = P.background === 'page' && P.bgCanvas ? (() => {
+    // 'page'：把網頁上青蛙後面那塊（白底＋大字）畫在 P.bgCanvas，玻璃會折射出後面的字（液態玻璃）；
+    // 這張背景本身畫成完全透明（alpha 0），畫面上看到的還是真的網頁字，只有透過青蛙看的地方被折射
+    const tex = new THREE.CanvasTexture(P.bgCanvas); tex.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+      uniforms: { map: { value: tex }, uA: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+      fragmentShader: 'uniform sampler2D map; uniform float uA; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(map, vUv).rgb, uA); }',
+      toneMapped: false, depthWrite: false,
+    }));
+    // 畫進「折射用」的畫面時不透明（玻璃才折射得到完整的字）；畫到螢幕上時透明（看到的是真的網頁）
+    m.onBeforeRender = (r) => { m.material.uniforms.uA.value = r.getRenderTarget() ? 1 : 0; };
+    m.userData.isPage = true; m.userData.tex = tex; m.renderOrder = -1; return m;
+  })() : P.background === 'video' && P.video ? (() => {
     const tex = new THREE.VideoTexture(P.video); tex.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       uniforms: { map: { value: tex }, tint: { value: bgTint.color }, amt: { value: bgTint.amount } },
@@ -1034,9 +1048,10 @@ export function createFrogSlap(container, opt = {}) {
     if (bg.parent) {
       const dir = tmpV.subVectors(controls.target, camera.position).normalize();
       bg.position.copy(controls.target).addScaledVector(dir, 2.4); bg.quaternion.copy(camera.quaternion);
-      if (bg.userData.isVideo) {                       // 影片剛好撐滿整個畫面
+      if (bg.userData.isVideo || bg.userData.isPage) {   // 影片／網頁背景剛好撐滿整個畫面（網頁要一比一對齊，不放大）
         const d = camera.position.distanceTo(bg.position), h = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.zoom;
-        bg.scale.set(h * camera.aspect * 1.02, h * 1.02, 1);
+        const k = bg.userData.isPage ? 1 : 1.02;
+        bg.scale.set(h * camera.aspect * k, h * k, 1);
       }
     }
     renderer.render(scene, camera);
@@ -1061,7 +1076,18 @@ export function createFrogSlap(container, opt = {}) {
 
   return {
     params: P, state, applyParams, screenRect, setBgTint,
+    canvas: renderer.domElement,
+    // P.bgCanvas 重畫後呼叫；畫布大小變了要換一張新的貼圖（WebGL 的貼圖建好後不能改大小）
+    refreshBg() {
+      const t = bg.userData.tex; if (!t) return;
+      const c = P.bgCanvas;
+      if (t.userData.w !== c.width || t.userData.h !== c.height) {
+        const n = new THREE.CanvasTexture(c); n.colorSpace = THREE.SRGBColorSpace; n.userData.w = c.width; n.userData.h = c.height;
+        bg.material.uniforms.map.value = n; bg.userData.tex = n; t.dispose();
+      } else t.needsUpdate = true;
+    },
     slapHand,
+    hitTest(clientX, clientY) { return !!pick({ clientX, clientY }); },   // 這個螢幕座標有沒有點在青蛙身上
     slapAt(clientX, clientY, strength = P.clickStrength) { const p = pick({ clientX, clientY }); return p ? slapLocal(p, p.x >= 0 ? 'right' : 'left', strength) : null; },
     randomSlap() { return slapHand(Math.random() < 0.5 ? 'left' : 'right', 0.35 + Math.random() * 0.65, 0.2 + Math.random() * 0.6); },
     onSlap(fn) { listeners.push(fn); return () => listeners.splice(listeners.indexOf(fn), 1); },

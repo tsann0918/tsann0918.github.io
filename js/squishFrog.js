@@ -330,6 +330,12 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
     uBlushCol: { value: raw(P.blushColor) },
     uBlushK: { value: P.blush },
     uBlushAll: { value: 0 },
+    // 折射後面的字（液態玻璃）：uPage＝青蛙後面那塊網頁的圖（setPageCanvas 給），uRes＝畫布實際像素大小
+    uPage: { value: null },
+    uPageOn: { value: 0 },
+    uRes: { value: new THREE.Vector2(1, 1) },
+    uRefr: { value: P.refract ?? 0.06 },
+    uDisp: { value: P.dispersion ?? 0.12 },
   };
   const headVS = `${DEFORM}
     varying vec3 vN; varying vec3 vV; varying float vDent; varying float vBlush;
@@ -341,6 +347,7 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
       vec4 mv = modelViewMatrix * vec4(q, 1.); vN = normalize(normalMatrix * n); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
   const headFS = `${PAL}
     uniform vec3 uTint, uRimCol, uL, uBlushCol; uniform float uBodyA, uEdgeA, uBackDark, uRefl, uSwirl, uTime, uDentShade, uBlushK;
+    uniform sampler2D uPage; uniform float uPageOn, uRefr, uDisp; uniform vec2 uRes;
     varying vec3 vN; varying vec3 vV; varying float vDent; varying float vBlush;
     vec3 envCol(vec3 r){
       vec3 e = mix(vec3(0.86, 0.89, 0.93), vec3(1.0), smoothstep(-0.2, 0.6, r.y));
@@ -356,7 +363,16 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
       // 泛紅：把果凍本身的顏色換成桃紅（不是蓋一層色）：明暗照舊算
       float bk = clamp(vBlush * uBlushK, 0., 1.);
       vec3 T = mix(uTint, uBlushCol, bk * 0.85);
-      gl_FragColor = vec4(T * uBackDark * mix(0.8, 1., wd) * (1. - 0.35 * dk), 0.3 + uBodyA * 0.6 + 0.2 * dk + 0.1 * bk);   // 凹坑那裡暗一點
+      vec3 bc = T * uBackDark * mix(0.8, 1., wd) * (1. - 0.35 * dk);
+      float ba = 0.3 + uBodyA * 0.6 + 0.2 * dk + 0.1 * bk;   // 凹坑那裡暗一點
+      if (uPageOn > 0.5) {
+        // 液態玻璃：把後面的網頁（字）用法線推開再畫進來＝折射；紅綠藍偏移量不同＝邊緣的彩虹色散
+        // 這一層變成不透明，蓋掉後面真的字，才不會看到兩份字
+        vec2 uv = gl_FragCoord.xy / uRes;
+        vec2 off = -n.xy * uRefr * (0.35 + 0.65 * (1. - ndv)) * vec2(uRes.y / uRes.x, 1.);
+        vec3 pg = vec3(texture2D(uPage, uv + off * (1. + uDisp)).r, texture2D(uPage, uv + off).g, texture2D(uPage, uv + off * (1. - uDisp)).b);
+        gl_FragColor = vec4(bc * ba + pg * (1. - ba), 1.);
+      } else gl_FragColor = vec4(bc, ba);
     #else
       float F = pow(1. - ndv, 3.);
       // 泛紅：果凍本身的顏色換成桃紅，後面的環境反光、虹彩、高光照常疊上去（像玻璃被染色，不是蓋一層色）
@@ -1511,6 +1527,7 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
       camera.setViewOffset(w, h, 0, -shift, w, h);
     } else camera.clearViewOffset();
     camera.updateProjectionMatrix();
+    renderer.getDrawingBufferSize(glassU.uRes.value);
     glitterMat.uniforms.uPR.value = renderer.getPixelRatio() * (h / 600);
   };
   new ResizeObserver(fit).observe(canvas);
@@ -1756,9 +1773,20 @@ export function createSquishFrog(THREE, canvas, opts = {}) {
     glitterMat.uniforms.uSize.value = P.glitterSize;
     glitterMat.uniforms.uTw.value = P.twinkle;
   }
+  let pageTex = null;
   return {
     params: P,
     update,
+    // 給一張「青蛙後面那塊網頁」的圖（大小跟畫布一樣），果凍就會折射後面的字；圖重畫後再呼叫一次
+    setPageCanvas(c) {
+      if (!c) { glassU.uPageOn.value = 0; return; }
+      if (!pageTex || pageTex.image !== c || pageTex.userData.w !== c.width || pageTex.userData.h !== c.height) {
+        if (pageTex) pageTex.dispose();
+        pageTex = new THREE.CanvasTexture(c); pageTex.userData.w = c.width; pageTex.userData.h = c.height;
+        pageTex.minFilter = THREE.LinearFilter; pageTex.generateMipmaps = false;
+      } else pageTex.needsUpdate = true;
+      glassU.uPage.value = pageTex; glassU.uPageOn.value = 1;
+    },
     rebuild() {
       update();
       buildFill();

@@ -150,5 +150,10 @@ export function createCapsuleRain({ section, layer, canvas, frog }) {
   })(last);
 
   // dropHere：在最後一次按下／移動的位置掉一顆（戳一下用）
-  return { drop, dropHere: () => drop(lastPt.x, lastPt.y) };
+  // snapshot：每顆膠囊現在的位置、角度、大小、字（相對於第一屏左上角），給青蛙的液態玻璃折射用
+  const snapshot = () => caps.map((c) => ({
+    x: c.body.position.x, y: c.body.position.y, a: c.body.angle, w: c.w, h: c.h, t: c.el.textContent, el: c.el,
+    o: c.el.style.opacity === '' ? 1 : parseFloat(c.el.style.opacity), hov: c.el.classList.contains('is-hover'),
+  }));
+  return { drop, dropHere: () => drop(lastPt.x, lastPt.y), snapshot };
 }

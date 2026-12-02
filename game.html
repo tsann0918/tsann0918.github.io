@@ -28,7 +28,7 @@
     </script>
     <link rel="stylesheet" href="css/navDrop.css" />
 </head>
-  <!-- data-view：lobby 初始頁／play 第一關／cancan 第二關／result 結算（由 js/slapGame.js 切換） -->
+  <!-- data-view：lobby 初始頁／play 遊戲／result 結算（由 js/slapGame.js 切換） -->
   <body class="theme-line game-page" data-view="lobby">
     <!-- 導覽列（遊戲中會收起來） -->
     <header class="nav">
@@ -56,51 +56,56 @@
       </nav>
     </header>
 
-    <!-- ===== 初始頁 ===== -->
+    <!-- ===== 初始頁（國際主義風格：左上大標題、中間大青蛙疊在字前面、右上教學／排行榜、右下開始） ===== -->
     <main class="g-view g-lobby" id="lobby">
       <section class="g-intro" aria-labelledby="game-title">
-        <div class="g-titlerow">
-          <!-- 會動的 3D 玻璃青蛙：轉頭看滑鼠，點牠會被打一下 -->
-          <div
-            class="g-hero-frog"
-            id="heroFrog"
-            role="img"
-            aria-label="3D 玻璃青蛙頭，點一下可以試打"
-          ></div>
-          <span class="g-hero-tip">點我試打一下</span>
-          <h1 class="g-title" id="game-title" data-reveal="0.1">呼青蛙巴掌</h1>
+        <h1 class="g-title" id="game-title" data-reveal="0.1">
+          <span class="g-title-en">SLAP THE<br />FROG UP</span>
+          <span class="g-title-zh">酣暢淋漓<br />的壓力<br />釋放</span>
+        </h1>
+      </section>
+
+      <!-- 會動的 3D 玻璃青蛙：疊在標題前面，轉頭看滑鼠，點牠會被打一下（位置由 js/slapGame.js 算） -->
+      <div
+        class="g-hero-frog"
+        id="heroFrog"
+        role="img"
+        aria-label="3D 玻璃青蛙頭，點一下可以試打"
+      ></div>
+
+      <aside class="g-side">
+        <!-- 遊戲教學／排行榜：一次只開一個（預設打開遊戲教學） -->
+        <div class="g-acc">
+          <section class="g-acc-item is-open" id="accHow">
+            <h2 class="g-acc-h">
+              <button class="g-acc-head" type="button" aria-expanded="true" aria-controls="accHowBody">
+                遊戲教學<span class="g-acc-arrow" aria-hidden="true">↗</span>
+              </button>
+            </h2>
+            <div class="g-acc-body" id="accHowBody">
+              <ol class="g-steps">
+                <li><span class="g-step-no"></span><b>輸入名字</b><span>成績會記在排行榜上</span></li>
+                <li><span class="g-step-no"></span><b id="step2Title">手橫著揮過青蛙</b><span id="step2Sub">揮越快，巴掌越大力</span></li>
+                <li><span class="g-step-no"></span><b>30 秒內一直打</b><span>連擊越多，分數倍數越高</span></li>
+              </ol>
+            </div>
+          </section>
+          <section class="g-acc-item g-board" id="accBoard" aria-labelledby="board-title">
+            <h2 class="g-acc-h" id="board-title">
+              <button class="g-acc-head" type="button" aria-expanded="false" aria-controls="accBoardBody">
+                排行榜<span class="g-board-info" id="boardInfo"></span><span class="g-acc-arrow" aria-hidden="true">↗</span>
+              </button>
+            </h2>
+            <div class="g-acc-body" id="accBoardBody" hidden>
+              <ol class="g-podium" id="podium" aria-label="前三名頒獎台"></ol>
+              <ol class="g-list" id="boardList" start="4"></ol>
+              <p class="g-board-status" id="boardStatus"></p>
+            </div>
+          </section>
         </div>
-        <p class="g-desc" id="gameDesc" data-reveal="0.2">
-          對著鏡頭把手橫著揮過青蛙，把痠痛轉給牠。打越多，青蛙的臉會腫起來，最後……被打到好開心。
-        </p>
-        <ol class="g-steps">
-          <li class="line-draw" data-reveal="0.3">
-            <span class="g-step-no"></span><b>輸入名字</b
-            ><span>成績會記在排行榜上</span>
-          </li>
-          <li class="line-draw" data-reveal="0.4">
-            <span class="g-step-no"></span><b id="step2Title">手橫著揮過青蛙</b
-            ><span id="step2Sub">揮越快，巴掌越大力</span>
-          </li>
-          <li class="line-draw" data-reveal="0.5">
-            <span class="g-step-no"></span><b>30 秒內一直打</b
-            ><span>連擊越多，分數倍數越高</span>
-          </li>
-        </ol>
-        <!-- 遊玩模式：鏡頭揮手／滑鼠點擊（js/slapGame.js 記住上次選的） -->
-        <fieldset class="g-mode" data-reveal="0.55">
-          <label class="g-mode-opt"
-            ><input type="radio" name="playMode" value="camera" checked /><span
-              >鏡頭揮手</span
-            ></label
-          >
-          <label class="g-mode-opt"
-            ><input type="radio" name="playMode" value="click" /><span
-              >滑鼠點擊</span
-            ></label
-          >
-        </fieldset>
-        <form class="g-start" id="startForm" novalidate data-reveal="0.6">
+
+        <!-- 開始：名字、遊玩模式（鏡頭揮手／滑鼠點擊，js/slapGame.js 記住上次選的）、進入遊戲 -->
+        <form class="g-start" id="startForm" novalidate data-reveal="0.3">
           <input
             class="g-field"
             id="nameInput"
@@ -110,86 +115,92 @@
             autocomplete="off"
             aria-label="玩家名字"
           />
+          <fieldset class="g-mode" aria-label="模式選擇">
+            <label class="g-mode-opt"><input type="radio" name="playMode" value="camera" checked /><span>鏡頭揮手</span></label>
+            <span class="g-mode-sep" aria-hidden="true">／</span>
+            <label class="g-mode-opt"><input type="radio" name="playMode" value="click" /><span>滑鼠點擊</span></label>
+          </fieldset>
+          <p class="g-hint" id="nameHint" aria-live="polite"></p>
           <button class="g-btn g-btn-dark" id="startBtn" type="submit">
             進入遊戲
             <span class="hover-arrow ha-right" aria-hidden="true">→</span>
           </button>
         </form>
-        <p class="g-hint" id="nameHint" aria-live="polite"></p>
-      </section>
-
-      <section class="g-board" aria-labelledby="board-title">
-        <div class="g-board-head" data-reveal="0.1">
-          <h2 id="board-title">排行榜</h2>
-          <span class="g-board-info" id="boardInfo"></span>
-        </div>
-        <ol class="g-podium" id="podium" aria-label="前三名頒獎台"></ol>
-        <ol class="g-list" id="boardList" start="4"></ol>
-        <p class="g-board-status" id="boardStatus"></p>
-      </section>
+      </aside>
     </main>
 
-    <!-- ===== 結算頁 ===== -->
+    <!-- ===== 結算頁（左：這一局的青蛙＋3D 推薦名稱；右：萊姆綠資訊欄） ===== -->
     <main class="g-view g-result" id="result">
-      <section class="g-res" aria-labelledby="res-title">
-        <h1 class="g-res-title" id="res-title" data-reveal="0.05">
-          <span id="resName"></span>，這回合得分
-        </h1>
-        <div class="g-res-hero">
-          <!-- 3D 立體分數（玻璃材質跟著這局青蛙變，點它會彈一下）；span 給螢幕閱讀器念分數 -->
-          <div class="g-res-score" id="resScore3d">
-            <span class="g-res-score-text" id="resScore">0</span>
-          </div>
-        </div>
-        <dl class="g-res-stats line-draw" id="resStats">
-          <div>
-            <dt>打中</dt>
-            <dd id="resHits">0 次</dd>
-          </div>
-          <div>
-            <dt>最高連擊</dt>
-            <dd id="resCombo">0</dd>
-          </div>
-          <div>
-            <dt>青蛙最後</dt>
-            <dd id="resStage">正常</dd>
-          </div>
-          <div>
-            <dt>名次</dt>
-            <dd id="resRank">-</dd>
-          </div>
-        </dl>
-        <div class="g-reco" data-reveal="0.9">
-          <!-- 這一局最後的青蛙樣子（3D，點牠可以再打；打擊特效畫在比牠大的透明畫布上，不會被切掉） -->
-          <div class="g-res-frog" id="resFrog" role="img" aria-label="這一局最後的青蛙"></div>
-          <div>
-            <p class="g-reco-name" id="recoName"></p>
-            <p class="g-reco-desc" id="recoDesc"></p>
-          </div>
-          <a class="g-btn" id="recoLink" href="store.html"
-            >去商店看看
-            <span class="hover-arrow ha-up-right" aria-hidden="true">↗</span></a
-          >
-        </div>
-        <div class="g-res-actions" data-reveal="1">
-          <button class="g-btn g-btn-dark" id="againBtn" type="button">
-            再玩一次
-          </button>
-          <button class="g-btn" id="nextBtn" type="button">換下一位玩家</button>
-        </div>
+      <section class="r-main" aria-label="推薦">
+        <!-- 這一局最後的青蛙樣子（3D，點牠可以再打） -->
+        <div class="r-frog" id="resFrog" role="img" aria-label="這一局最後的青蛙"></div>
+        <!-- 3D 彩虹玻璃字的推薦名稱（字給螢幕閱讀器念） -->
+        <div class="r-name" id="recoName3d" aria-hidden="true"></div>
+        <h2 class="sr-only" id="recoName"></h2>
+        <p class="r-desc" id="recoDesc"></p>
+        <a class="g-btn r-link" id="recoLink" href="store.html"
+          >去商店看看
+          <span class="hover-arrow ha-up-right" aria-hidden="true">↗</span></a
+        >
       </section>
 
-      <section
-        class="g-board g-board-compact"
-        aria-labelledby="res-board-title"
-      >
-        <div class="g-board-head" data-reveal="0.2">
-          <h2 id="res-board-title">排行榜</h2>
-          <span class="g-board-info" id="resBoardInfo"></span>
+      <aside class="r-side" aria-labelledby="res-title">
+        <h1 class="r-title" id="res-title"><span id="resName"></span>，這回合得分</h1>
+        <p class="r-score" id="resScore">0</p>
+        <dl class="r-stats" id="resStats">
+          <div><dt>打中</dt><dd id="resHits">0 次</dd></div>
+          <div><dt>最高連擊</dt><dd id="resCombo">0</dd></div>
+          <div><dt>青蛙最後</dt><dd id="resStage">正常</dd></div>
+          <div><dt>名次</dt><dd id="resRank">-</dd></div>
+        </dl>
+        <!-- 排行榜：跟大廳一樣黑白極簡，常駐打開 -->
+        <div class="g-acc r-acc">
+          <section class="g-acc-item g-board is-open r-board" id="resBoard" aria-labelledby="res-board-title">
+            <h2 class="g-acc-h" id="res-board-title">
+              <span class="g-acc-head r-board-head">排行榜<span class="g-board-info" id="resBoardInfo"></span></span>
+            </h2>
+            <div class="g-acc-body" id="resBoardBody">
+              <ol class="g-podium" id="resPodium" aria-label="前三名頒獎台"></ol>
+              <ol class="g-list" id="resList" start="4"></ol>
+            </div>
+          </section>
         </div>
-        <ol class="g-podium" id="resPodium" aria-label="前三名頒獎台"></ol>
-        <ol class="g-list" id="resList" start="4"></ol>
-      </section>
+        <div class="r-actions">
+          <button class="g-btn" id="shareBtn" type="button" aria-haspopup="dialog">分享</button>
+          <button class="g-btn g-btn-dark" id="againBtn" type="button">再玩一次 <span id="againCount"></span></button>
+        </div>
+      </aside>
+
+      <!-- 分享：QR code（手機掃了會打開這一局的成績圖） -->
+      <div class="r-share" id="shareDlg" role="dialog" aria-modal="true" aria-labelledby="shareTitle" hidden>
+        <div class="r-share-card">
+          <div class="r-share-head">
+            <h2 id="shareTitle">分享這一局</h2>
+            <button class="r-share-x" id="shareClose" type="button" aria-label="關閉">×</button>
+          </div>
+          <canvas class="r-share-qr" id="shareQr" width="264" height="264" aria-label="成績圖的 QR code"></canvas>
+          <p class="r-share-tip">用手機掃描，<br />就能存下這一局的成績圖</p>
+          <button class="g-btn" id="shareCopy" type="button">複製連結</button>
+          <p class="r-share-msg" id="shareMsg" aria-live="polite"></p>
+        </div>
+      </div>
+    </main>
+
+    <!-- ===== 成績圖（手機掃 QR code 打開：照結算畫面重畫成一張圖，可以長按儲存） ===== -->
+    <main class="g-view g-card" id="card">
+      <div class="c-stage" id="cardStage" aria-hidden="true">
+        <div class="c-frog" id="cardFrog"></div>
+        <div class="c-name" id="cardName"></div>
+      </div>
+      <div class="c-wrap">
+        <p class="c-status" id="cardStatus" aria-live="polite">成績圖製作中…</p>
+        <img class="c-img" id="cardImg" alt="" hidden />
+        <p class="c-tip" id="cardTip" hidden>長按圖片就能儲存</p>
+        <div class="c-actions">
+          <a class="g-btn" id="cardDownload" download="FROGet-成績.png" hidden>下載圖片</a>
+          <a class="g-btn g-btn-dark" href="game.html">我也要玩 →</a>
+        </div>
+      </div>
     </main>
 
     <!-- ===== 遊戲中（全螢幕） ===== -->
@@ -239,8 +250,6 @@
       </div>
     </div>
 
-    <!-- ===== 第二關：康康舞曲節拍打擊（全螢幕；內容由 js/cancanLevel.js 產生） ===== -->
-    <div id="cancan" class="cc-root" aria-label="第二關遊戲畫面"></div>
 
     <script src="js/base.js"></script>
     <script type="module" src="js/slapGame.js"></script>

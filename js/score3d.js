@@ -25,6 +25,10 @@ export const SCORE3D_DEFAULTS = {
   },
   palette: ['#c8fa6e', '#ff5391', '#ffbad1', '#00daff'],             // 階段 4 的標準色
   paletteW: [0.4, 1.0, 1.0, 0.35],                                    // 跟遊戲泡泡一樣：粉色比例高
+  chars: '0123456789,',   // 先做好模型的字（其他字用到時才做）
+  align: 'left',          // 'left'＝靠左、'center'＝置中
+  cap: null,              // 字的高度（null＝用「0」的高度；中文字用 0.9 左右）
+  preserve: false,        // true：畫面可以被截圖（結算成績圖用）
   floatAmp: 0.035,        // 上下漂浮的幅度
   bounceAmp: 0.28,        // 點一下彈多大
 };
@@ -36,7 +40,7 @@ export function createScore3D(container, opts = {}) {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- 渲染器（透明底，用網頁背景） ----------
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: !!P.preserve });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -103,18 +107,26 @@ export function createScore3D(container, opts = {}) {
   const slots = [];          // 每一格：{ pivot, glass, rim, ch, pop }
   let text = '0', layoutW = 1;
 
+  let FONT = null;
+  // 做一個字的模型（做過就直接用）；字型裡沒有這個字就回傳 null
+  function build(ch) {
+    if (geos[ch] !== undefined) return geos[ch];
+    const gd = FONT.data.glyphs[ch];
+    if (!gd) return (geos[ch] = null);
+    const g = new TextGeometry(ch, { font: FONT, size: 1, depth: P.depth, curveSegments: 10,
+      bevelEnabled: true, bevelThickness: P.bevel, bevelSize: P.bevel * 0.8, bevelSegments: 6 });
+    g.computeVertexNormals();
+    g.translate(0, 0, -P.depth / 2);
+    adv[ch] = gd.ha / FONT.data.resolution;          // 每個字自己的寬度（宙黑體的 1 比較窄）
+    return (geos[ch] = g);
+  }
   const onFont = (font) => {
-    for (const ch of '0123456789,') {
-      const g = new TextGeometry(ch, { font, size: 1, depth: P.depth, curveSegments: 10,
-        bevelEnabled: true, bevelThickness: P.bevel, bevelSize: P.bevel * 0.8, bevelSegments: 6 });
-      g.computeVertexNormals();
-      g.translate(0, 0, -P.depth / 2);
-      geos[ch] = g;
-    }
-    advance = font.data.glyphs['0'].ha / font.data.resolution;
-    comma = font.data.glyphs[','].ha / font.data.resolution;
-    for (const ch of '0123456789,') adv[ch] = font.data.glyphs[ch].ha / font.data.resolution;   // 每個字自己的寬度（宙黑體的 1 比較窄）
-    geos['0'].computeBoundingBox(); CAP = geos['0'].boundingBox.max.y;                          // 數字高度跟著字型
+    FONT = font;
+    for (const ch of P.chars) build(ch);
+    if (font.data.glyphs['0']) advance = font.data.glyphs['0'].ha / font.data.resolution;
+    if (font.data.glyphs[',']) comma = font.data.glyphs[','].ha / font.data.resolution;
+    if (P.cap) CAP = P.cap;
+    else if (geos['0']) { geos['0'].computeBoundingBox(); CAP = geos['0'].boundingBox.max.y; }   // 數字高度跟著字型
     ready = true; setText(text, true); resize();
   };
 
@@ -132,9 +144,10 @@ export function createScore3D(container, opts = {}) {
     if (!ready) return;
     let x = 0;
     for (let i = 0; i < str.length; i++) {
-      const s = slot(i), ch = str[i];
+      const s = slot(i), ch = str[i], geo = build(ch);
       if (s.ch !== ch) {
-        s.glass.geometry = geos[ch]; s.rim.geometry = geos[ch];
+        s.glass.geometry = geo || undefined; s.rim.geometry = geo || undefined;
+        s.glass.visible = s.rim.visible = !!geo;
         if (!silent && s.ch !== '') s.pop = 1;
         s.ch = ch;
       }
@@ -162,7 +175,7 @@ export function createScore3D(container, opts = {}) {
     const dist = visH / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     camera.aspect = aspect; camera.position.set(0, 0, dist); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix();
     const visW = visH * aspect;
-    group.position.set(-visW / 2 + 0.08, -CAP / 2 + 0.03, 0);   // 靠左對齊，跟原本的大分數一樣
+    group.position.set(P.align === 'center' ? -layoutW / 2 : -visW / 2 + 0.08, -CAP / 2 + 0.03, 0);   // 靠左（原本的大分數）或置中
   }
   function resize() {
     const r = container.getBoundingClientRect(); if (!r.width || !r.height) return;
@@ -255,8 +268,11 @@ export function createScore3D(container, opts = {}) {
 
   function destroy() {
     cancelAnimationFrame(raf); ro.disconnect(); io.disconnect();
-    Object.values(geos).forEach((g) => g.dispose()); glassMat.dispose(); rimMat.dispose(); renderer.dispose();
+    Object.values(geos).forEach((g) => g && g.dispose()); glassMat.dispose(); rimMat.dispose(); renderer.dispose();
     renderer.domElement.remove();
   }
-  return { play, setValue, setStage, bounce, resize, destroy, update: applyLook, params: P };   // 改了 params 之後呼叫 update()
+  // 直接顯示一段字（不跳數字），推薦名稱用
+  function show(str) { countAnim = null; setText(String(str), true); }
+  return { play, setValue, show, setStage, bounce, resize, destroy, update: applyLook, params: P, canvas: renderer.domElement,
+    isReady: () => ready };   // 改了 params 之後呼叫 update()
 }

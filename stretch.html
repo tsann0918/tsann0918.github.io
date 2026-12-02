@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>身體重新連線｜FROGet 上半身伸展（試玩版）</title>
+<link rel="stylesheet" href="css/zevheitc_n.css">
+<style>
+/* 上半身伸展互動遊戲（試玩版）
+   鏡頭畫面（鏡像、調暗）＋發光骨架；五顆青蛙泡泡貼在身體對應部位，
+   姿勢做對時綠色液體慢慢填滿泡泡，滿了就點亮；最後用光線把泡泡連起來。
+   沒有鏡頭時可用模擬模式：按住空白鍵（或畫面上的按鈕），示範小人就會做出這一關的動作。 */
+:root {
+  --green: #bafc52;      /* 網站比較深的綠（--lime-300） */
+  --green-l: #c8fa6e;
+  --pink: #ff5391;
+  --pink-l: #ffbad1;
+  --blue: #00daff;
+  --ink: #000;
+  --font: "ZevHeiTC-N Web", "Noto Sans TC", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family: var(--font); font-variation-settings: "wdth" 120; overflow: hidden; }
+#stage { position: fixed; inset: 0; }
+#video { display: none; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* 上方資訊 */
+.hud { position: absolute; left: 24px; right: 24px; top: 20px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; pointer-events: none; }
+.lv { background: #000; border-radius: 999px; padding: 10px 22px; display: flex; gap: 14px; align-items: baseline; }
+.lv b { color: var(--green); font-size: 15px; letter-spacing: .04em; }
+.lv span { font-size: 22px; font-weight: 700; }
+.tip { margin-top: 10px; display: inline-block; background: var(--green); color: #000; border-radius: 999px; padding: 8px 18px; font-size: 18px; font-weight: 700; }
+.clock { background: #000; border-radius: 999px; padding: 10px 20px; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 92px; text-align: center; }
+.clock small { display: block; font-size: 12px; font-weight: 400; color: #bbb; }
+.right { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: auto; }
+.btn { font: inherit; font-weight: 700; border: 2px solid #000; background: #fff; color: #000; border-radius: 999px; padding: 10px 22px; font-size: 16px; cursor: pointer; min-height: 44px; }
+.btn.go { background: var(--green); font-size: 20px; padding: 14px 34px; }
+.btn.ghost { background: transparent; color: #fff; border-color: #fff; }
+.btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+/* 下方：暫停提示、模擬按鈕 */
+.warn { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,.78); border-radius: 20px; padding: 18px 28px; font-size: 20px; font-weight: 700; text-align: center; display: none; }
+.sim { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: none; }
+.sim .btn { background: var(--pink); color: #fff; border-color: #000; user-select: none; -webkit-user-select: none; touch-action: none; }
+
+/* 開始頁、結束頁 */
+.panel { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #2a2a2a, #0b0b0b); padding: 24px; overflow: auto; }
+.card { max-width: 640px; text-align: center; }
+.card h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.05; margin: 0 0 12px; }
+.card h1 em { font-style: normal; color: var(--green); }
+.card p { font-size: 17px; line-height: 1.6; color: #ddd; margin: 8px 0; }
+.safe { background: #fff; color: #000; border-radius: 18px; padding: 16px 20px; margin: 22px 0; font-size: 16px; line-height: 1.6; text-align: left; }
+.safe b { display: block; margin-bottom: 4px; }
+.row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+.steps { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 18px 0 0; padding: 0; list-style: none; }
+.steps li { border: 1.5px solid #fff; border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+.src { font-size: 12px !important; color: #999 !important; margin-top: 22px !important; }
+.hidden { display: none !important; }
+@media (max-width: 640px) {
+  .hud { left: 12px; right: 12px; top: 12px; }
+  .lv span { font-size: 17px; } .tip { font-size: 15px; } .clock { font-size: 18px; min-width: 70px; }
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="video" playsinline muted></video>
+  <canvas id="cv"></canvas>
+
+  <div class="hud hidden" id="hud">
+    <div>
+      <div class="lv"><b id="lvNo">LEVEL 01</b><span id="lvName">聳肩放鬆</span></div>
+      <div class="tip" id="tip">肩膀慢慢抬高，再放下</div>
+    </div>
+    <div class="right">
+      <div class="clock"><span id="clock">20</span><small>這一關剩下（秒）</small></div>
+      <button class="btn ghost" id="stopBtn" type="button">不舒服，停止</button>
+    </div>
+  </div>
+  <div class="warn" id="warn">請讓頭、肩膀和手臂都在畫面裡<br><small>（偵測到之前，時間會先暫停）</small></div>
+  <div class="sim" id="sim"><button class="btn" id="simBtn" type="button">按住這裡（或空白鍵）做動作</button></div>
+
+  <!-- 開始頁 -->
+  <div class="panel" id="startPanel">
+    <div class="card">
+      <h1>讓久坐的身體<br><em>重新連線</em></h1>
+      <p>跟著畫面做 5 個上半身伸展動作，大約 2 分鐘。<br>姿勢做對、維持住，青蛙泡泡就會被綠色能量慢慢填滿。</p>
+      <ul class="steps"><li>聳肩放鬆</li><li>雙手向上伸展</li><li>雙手向前推</li><li>手臂橫跨胸前</li><li>胸口打開</li></ul>
+      <div class="safe"><b>開始前</b>請在舒適的活動範圍內完成動作，不需要用力。若感到疼痛、麻木或暈眩，請停止遊戲。</div>
+      <div class="row">
+        <button class="btn go" id="camBtn" type="button">開啟鏡頭開始 →</button>
+        <button class="btn ghost" id="simStart" type="button">沒有鏡頭：模擬模式</button>
+      </div>
+      <p id="camMsg"></p>
+      <p class="src">動作參考：加拿大職業健康與安全中心（CCOHS）辦公室伸展、SafeWork NSW 辦公桌伸展、美國 NIH 辦公室人體工學、Mayo Clinic 頸部與手腕伸展。本遊戲為日常活動與健康教育，不是醫療診斷或治療。</p>
+    </div>
+  </div>
+
+  <!-- 結束頁 -->
+  <div class="panel hidden" id="endPanel">
+    <div class="card">
+      <h1>身體<em>重新連線</em>完成！</h1>
+      <p id="endMsg"></p>
+      <p>記得每隔一段時間就起來動一動。</p>
+      <div class="row"><button class="btn go" id="againBtn" type="button">再玩一次</button><a class="btn ghost" href="game.html" style="text-decoration:none">回遊戲頁</a></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+{
+const $ = (id) => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d"), video = $("video");
+const GREEN = "#bafc52";
+
+// ---------- 青蛙泡泡圖（玻璃＋臉）和它的形狀遮罩（裝液體用） ----------
+const bubbleImg = new Image(); bubbleImg.src = "img/stretch/bubble.png";
+const maskImg = new Image(); maskImg.src = "img/stretch/bubble_mask.png";
+const BUB_RATIO = 368 / 420;   // 圖的高／寬
+
+// ---------- 關卡設定 ----------
+// part：泡泡貼的部位；sec：這一關最多幾秒；hold：要維持幾秒（聳肩是 3 次，每次停 2 秒）
+const LEVELS = [
+  { no: "LEVEL 01", name: "聳肩放鬆",       tip: "肩膀慢慢抬高、停一下，再放下（3 次）", part: "肩頸", sec: 20 },
+  { no: "LEVEL 02", name: "雙手向上伸展",   tip: "雙手慢慢舉高，碰頭上的星星",            part: "手臂", sec: 20, hold: 4 },
+  { no: "LEVEL 03", name: "雙手向前推",     tip: "雙手在胸前握在一起，往前推，上背放鬆",  part: "上背", sec: 25, hold: 5 },
+  { no: "LEVEL 04", name: "手臂橫跨胸前",   tip: "", part: "肩膀", sec: 25, hold: 5 },
+  { no: "LEVEL 05", name: "胸口打開",       tip: "手肘彎 90 度，往兩側打開",              part: "胸口", sec: 20, hold: 5 },
+];
+const SHRUG_HOLD = 2, SHRUG_REPS = 3;
+const BANNER = 1.6, SUCCESS = 1.6, ENDING = 10;
+
+// ---------- 狀態 ----------
+let mode = null;            // "cam" | "sim"
+let landmarker = null, lastVideoTime = -1;
+let pose = null;            // 這一格的關鍵點（螢幕座標，已鏡像）
+let sm = null;              // 平滑後的關鍵點
+let phase = "idle";         // idle | play | ending | done
+let li = 0, lvT = 0, lvState = "banner", stateT = 0;
+let fill = [0, 0, 0, 0, 0], lit = [false, false, false, false, false], litT = [-9, -9, -9, -9, -9];
+let lv = {};                // 這一關自己的計數
+let base = null;            // 聳肩用：放鬆時鼻子到肩膀的距離
+let simHold = false, simK = 0;
+let now = 0, endT = 0;
+const bubPos = [null, null, null, null, null];
+const sparks = [];
+
+// ---------- 畫布大小 ----------
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener("resize", resize); resize();
+
+// ---------- 鏡頭＋MediaPipe 姿勢辨識 ----------
+async function startCam() {
+  $("camMsg").textContent = "正在開啟鏡頭、載入姿勢辨識…";
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: "user" }, audio: false });
+    video.srcObject = stream; await video.play();
+    const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
+    const fileset = await vision.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+    landmarker = await vision.PoseLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", delegate: "GPU" },
+      runningMode: "VIDEO", numPoses: 1,
+    });
+    mode = "cam"; begin();
+  } catch (e) {
+    console.error(e);
+    $("camMsg").textContent = "開不了鏡頭（" + (e.name || "錯誤") + "）。可以先用模擬模式試玩。";
+  }
+}
+// 鏡頭畫面在螢幕上的位置（cover 填滿、左右鏡像）
+function videoRect() {
+  const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
+  const s = Math.max(W / vw, H / vh);
+  return { x: (W - vw * s) / 2, y: (H - vh * s) / 2, w: vw * s, h: vh * s };
+}
+const IDX = { nose: 0, ls: 11, rs: 12, le: 13, re: 14, lw: 15, rw: 16 };
+function readPose() {
+  if (mode !== "cam" || !landmarker || video.readyState < 2) return null;
+  if (video.currentTime === lastVideoTime) return pose;
+  lastVideoTime = video.currentTime;
+  const res = landmarker.detectForVideo(video, performance.now());
+  const lm = res.landmarks && res.landmarks[0];
+  if (!lm) return null;
+  const r = videoRect(), p = {};
+  for (const [k, i] of Object.entries(IDX)) {
+    const q = lm[i];
+    p[k] = { x: r.x + (1 - q.x) * r.w, y: r.y + q.y * r.h, v: q.visibility ?? 1 };
+  }
+  // 頭、兩肩一定要看得到；手臂看不到也先暫停（文件：偵測不到就暫停計時）
+  const need = ["nose", "ls", "rs", "le", "re", "lw", "rw"];
+  if (need.some((k) => p[k].v < 0.45)) return null;
+  return p;
+}
+
+// ---------- 模擬模式：一個示範小人，按住空白鍵就做這一關的動作 ----------
+function simPose() {
+  const k = simK;   // 0 放鬆 → 1 做到位
+  const cx = W / 2, sw = Math.min(W * 0.26, H * 0.32), sy = H * 0.5;
+  const L = (a, b, t) => a + (b - a) * t;
+  // 站好的樣子（螢幕座標：玩家的右手在畫面右邊，跟照鏡子一樣）
+  let p = {
+    nose: { x: cx, y: sy - sw * 0.62 },
+    rs: { x: cx + sw / 2, y: sy }, ls: { x: cx - sw / 2, y: sy },
+    re: { x: cx + sw * 0.62, y: sy + sw * 0.7 }, le: { x: cx - sw * 0.62, y: sy + sw * 0.7 },
+    rw: { x: cx + sw * 0.66, y: sy + sw * 1.35 }, lw: { x: cx - sw * 0.66, y: sy + sw * 1.35 },
+  };
+  const set = (o) => { for (const key in o) p[key] = { x: L(p[key].x, o[key][0], k), y: L(p[key].y, o[key][1], k) }; };
+  const id = LEVELS[li] ? li : 0;
+  if (phase === "play" && lvState === "go") {
+    if (id === 0) set({ ls: [cx - sw / 2, sy - sw * 0.2], rs: [cx + sw / 2, sy - sw * 0.2], le: [cx - sw * 0.62, sy + sw * 0.5], re: [cx + sw * 0.62, sy + sw * 0.5], lw: [cx - sw * 0.66, sy + sw * 1.15], rw: [cx + sw * 0.66, sy + sw * 1.15] });
+    if (id === 1) set({ le: [cx - sw * 0.6, sy - sw * 0.6], re: [cx + sw * 0.6, sy - sw * 0.6], lw: [cx - sw * 0.35, sy - sw * 1.3], rw: [cx + sw * 0.35, sy - sw * 1.3] });
+    if (id === 2) set({ le: [cx - sw * 0.45, sy + sw * 0.15], re: [cx + sw * 0.45, sy + sw * 0.15], lw: [cx - sw * 0.06, sy + sw * 0.05], rw: [cx + sw * 0.06, sy + sw * 0.05] });
+    if (id === 3) {
+      if (lv.side === "r") set({ re: [cx + sw * 0.15, sy + sw * 0.22], rw: [cx - sw * 0.45, sy + sw * 0.05], lw: [cx - sw * 0.2, sy + sw * 0.3], le: [cx - sw * 0.55, sy + sw * 0.6] });
+      else set({ le: [cx - sw * 0.15, sy + sw * 0.22], lw: [cx + sw * 0.45, sy + sw * 0.05], rw: [cx + sw * 0.2, sy + sw * 0.3], re: [cx + sw * 0.55, sy + sw * 0.6] });
+    }
+    if (id === 4) set({ le: [cx - sw * 1.0, sy + sw * 0.05], re: [cx + sw * 1.0, sy + sw * 0.05], lw: [cx - sw * 1.0, sy - sw * 0.65], rw: [cx + sw * 1.0, sy - sw * 0.65] });
+  }
+  // 輕輕呼吸，看起來比較像真人
+  const b = Math.sin(now * 1.3) * sw * 0.01;
+  for (const key in p) p[key].y += b;
+  return p;
+}
+
+// ---------- 小工具 ----------
+const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let audio = null;
+function chime(f = 660, d = 0.5, vol = 0.18) {
+  try {
+    audio = audio || new AudioContext();
+    const t = audio.currentTime;
+    [1, 1.5, 2].forEach((m, i) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = "sine"; o.frequency.value = f * m;
+      g.gain.setValueAtTime(0, t + i * 0.07); g.gain.linearRampToValueAtTime(vol / (i + 1), t + i * 0.07 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.07 + d);
+      o.connect(g).connect(audio.destination); o.start(t + i * 0.07); o.stop(t + i * 0.07 + d + 0.05);
+    });
+  } catch (e) {}
+}
+
+// ---------- 遊戲流程 ----------
+function begin() {
+  $("startPanel").classList.add("hidden"); $("endPanel").classList.add("hidden");
+  $("hud").classList.remove("hidden");
+  $("sim").style.display = mode === "sim" ? "block" : "none";
+  fill = [0, 0, 0, 0, 0]; lit = [false, false, false, false, false]; litT = [-9, -9, -9, -9, -9];
+  base = null; sm = null; phase = "play"; startLevel(0);
+}
+function startLevel(i) {
+  li = i; lvT = 0; lvState = "banner"; stateT = 0;
+  lv = { reps: 0, held: 0, up: false, side: "r", sideDone: 0 };
+  const L = LEVELS[i];
+  $("lvNo").textContent = L.no; $("lvName").textContent = L.name;
+  $("tip").textContent = i === 3 ? "右手橫跨胸前，左手輕輕扶住" : L.tip;
+}
+function nextLevel() {
+  if (li < 4) startLevel(li + 1);
+  else { phase = "ending"; endT = 0; $("hud").classList.add("hidden"); $("sim").style.display = "none"; chime(523, 1.2, 0.2); }
+}
+function lightUp(i) {
+  if (lit[i]) return;
+  lit[i] = true; litT[i] = now; fill[i] = 1; chime(660 + i * 70);
+  const b = bubPos[i];
+  if (b) for (let k = 0; k < 26; k++) { const a = Math.random() * 6.28, s = 60 + Math.random() * 160; sparks.push({ x: b.x, y: b.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, t: 0, c: [GREEN, "#fff", "#ff5391", "#00daff"][k % 4] }); }
+}
+
+// 每一關的判定：回傳「這一格姿勢有沒有做到」，並更新 fill
+function judge(p, dt) {
+  const sw = dist(p.ls, p.rs), ms = mid(p.ls, p.rs);
+  const neck = ms.y - p.nose.y;               // 鼻子到兩肩中間的高度（肩膀抬起來會變短）
+  const f = fill;
+  if (li === 0) {
+    // 聳肩：跟放鬆時比，鼻子到肩膀的距離變短 → 肩膀抬起來了
+    if (!base) base = neck;
+    if (!lv.up) base = Math.max(base * 0.995 + neck * 0.005, neck);   // 放鬆時慢慢更新基準
+    const lift = (base - neck) / sw;
+    lv.lift = lift;
+    if (!lv.up && lift > 0.07) { lv.up = true; lv.held = 0; }
+    if (lv.up) {
+      lv.held = Math.min(SHRUG_HOLD, lv.held + dt);
+      f[0] = Math.max(f[0], (lv.reps + 0.85 * lv.held / SHRUG_HOLD) / SHRUG_REPS);
+      if (lift < 0.03) {                      // 放下來
+        if (lv.held >= SHRUG_HOLD * 0.75) { lv.reps++; f[0] = lv.reps / SHRUG_REPS; chime(520 + lv.reps * 60, 0.3, 0.1); }
+        lv.up = false;
+      }
+    }
+    return lv.up;
+  }
+  if (li === 1) {
+    // 雙手向上：兩個手腕都到肩膀上方（大概頭的高度就算，不用完全伸直）
+    const ok = p.lw.y < ms.y - sw * 0.55 && p.rw.y < ms.y - sw * 0.55;
+    if (ok) f[1] = Math.min(1, f[1] + dt / LEVELS[1].hold);
+    return ok;
+  }
+  if (li === 2) {
+    // 向前推：兩手腕在肩膀附近的高度、在身體前面靠在一起
+    const ok = Math.abs(mid(p.lw, p.rw).y - ms.y) < sw * 0.55 && dist(p.lw, p.rw) < sw * 0.55 && Math.abs(mid(p.lw, p.rw).x - ms.x) < sw * 0.45;
+    if (ok) f[2] = Math.min(1, f[2] + dt / LEVELS[2].hold);
+    return ok;
+  }
+  if (li === 3) {
+    // 手臂橫跨胸前：手腕跨過身體中線，往另一邊肩膀去（先右手、再左手）
+    const own = lv.side === "r" ? p.rs : p.ls, other = lv.side === "r" ? p.ls : p.rs, w = lv.side === "r" ? p.rw : p.lw;
+    const dir = (other.x - own.x) / Math.abs(other.x - own.x || 1);
+    const cross = ((w.x - ms.x) * dir) / sw;
+    const ok = cross > 0.12 && w.y > ms.y - sw * 0.5 && w.y < ms.y + sw * 0.9;
+    lv.cross = cross;
+    if (ok) {
+      lv.held += dt;
+      f[3] = Math.min(1, (lv.sideDone + Math.min(1, lv.held / LEVELS[3].hold)) / 2);
+      if (lv.held >= LEVELS[3].hold && lv.sideDone === 0) {
+        lv.sideDone = 1; lv.held = 0; lv.side = "l"; chime(600, 0.3, 0.1);
+        $("tip").textContent = "換左手橫跨胸前，右手輕輕扶住";
+        simK = 0; simHold = false;
+      }
+    }
+    return ok;
+  }
+  if (li === 4) {
+    // 胸口打開：兩個手肘都往身體兩側打開（在肩膀外面、大概肩膀高度）
+    const outL = (p.ls.x - p.le.x) / sw, outR = (p.re.x - p.rs.x) / sw;   // 往外為正
+    const hL = Math.abs(p.le.y - p.ls.y) / sw, hR = Math.abs(p.re.y - p.rs.y) / sw;
+    lv.open = clamp(Math.min(outL, outR) / 0.35, 0, 1);
+    const ok = outL > 0.3 && outR > 0.3 && hL < 0.5 && hR < 0.5;
+    if (ok) f[4] = Math.min(1, f[4] + dt / LEVELS[4].hold);
+    return ok;
+  }
+  return false;
+}
+
+// 泡泡貼在身體哪裡（依肩寬縮放，所以站遠站近都一樣）
+function bubbleSpots(p) {
+  const sw = dist(p.ls, p.rs), ms = mid(p.ls, p.rs);
+  const out = (p.rs.x - p.ls.x) / Math.abs(p.rs.x - p.ls.x || 1);   // 往玩家右邊的方向
+  const spots = [
+    { x: ms.x, y: ms.y - sw * 0.02 },                       // 1 肩頸：脖子底部
+    { x: p.nose.x, y: p.nose.y - sw * 0.78 },               // 2 手臂：頭頂
+    { x: ms.x, y: ms.y + sw * 0.98 },                       // 3 上背：肚子中間
+    { x: p.rs.x + out * sw * 0.42, y: p.rs.y - sw * 0.05 }, // 4 肩膀：右肩外側
+    { x: ms.x, y: ms.y + sw * 0.5 },                        // 5 胸口
+  ];
+  const size = clamp(sw * 0.4, 56, 190);
+  return spots.map((s) => ({ x: clamp(s.x, size * 0.6, W - size * 0.6), y: clamp(s.y, size * 0.55 + 70, H - size * 0.6), size }));
+}
+
+// ---------- 畫圖 ----------
+function drawVideo() {
+  if (mode === "cam" && video.readyState >= 2) {
+    const r = videoRect();
+    ctx.save(); ctx.translate(r.x + r.w, r.y); ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0, r.w, r.h); ctx.restore();
+    ctx.fillStyle = "rgba(10,10,14,.55)"; ctx.fillRect(0, 0, W, H);
+  } else {
+    const g = ctx.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.7);
+    g.addColorStop(0, "#2b2d33"); g.addColorStop(1, "#0d0d10");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+}
+function glowLine(a, b, w, col, blur) {
+  ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.shadowColor = col; ctx.shadowBlur = blur;
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
+}
+function dot(p, r, col, blur = 18) {
+  ctx.save(); ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = blur;
+  ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.29); ctx.fill(); ctx.restore();
+}
+function drawSkeleton(p, glow = 0) {
+  const sw = dist(p.ls, p.rs), w = clamp(sw * 0.045, 3, 9);
+  const col = glow > 0 ? GREEN : "rgba(255,255,255,.9)";
+  const ms = mid(p.ls, p.rs);
+  glowLine(ms, { x: p.nose.x, y: p.nose.y + sw * 0.18 }, w, col, 14 + glow * 30);
+  glowLine(p.ls, p.rs, w, col, 14 + glow * 30);
+  for (const [a, b] of [["ls", "le"], ["le", "lw"], ["rs", "re"], ["re", "rw"]]) glowLine(p[a], p[b], w, col, 14 + glow * 30);
+  ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = w * 0.8; ctx.shadowColor = col; ctx.shadowBlur = 14 + glow * 30;
+  ctx.beginPath(); ctx.arc(p.nose.x, p.nose.y, sw * 0.27, 0, 6.29); ctx.stroke(); ctx.restore();
+  dot(p.ls, w * 1.6, "#ff5391"); dot(p.rs, w * 1.6, "#ff5391");
+  dot(p.le, w * 1.4, "#ffbad1"); dot(p.re, w * 1.4, "#ffbad1");
+  dot(p.lw, w * 1.9, "#00daff"); dot(p.rw, w * 1.9, "#00daff");
+}
+// 一顆青蛙泡泡：先畫液體（只留在青蛙形狀裡面），再蓋上玻璃
+const off = document.createElement("canvas"), oc = off.getContext("2d");
+function drawBubble(i, b, active) {
+  if (!b || !bubbleImg.complete || !maskImg.complete) return;
+  const since = now - litT[i];
+  const pop = since >= 0 && since < 0.9 ? 1 + 0.28 * Math.sin(since * 14) * Math.exp(-since * 4) : 1;
+  const pulse = active && !lit[i] ? 1 + 0.04 * Math.sin(now * 5) : 1;
+  const w = b.size * pop * pulse, h = w * BUB_RATIO;
+  const x = b.x - w / 2, y = b.y - h / 2;
+  // 液體
+  const pw = Math.ceil(w * DPR), ph = Math.ceil(h * DPR);
+  if (off.width !== pw || off.height !== ph) { off.width = pw; off.height = ph; }
+  oc.setTransform(1, 0, 0, 1, 0, 0); oc.clearRect(0, 0, pw, ph);
+  const fv = fill[i];
+  if (fv > 0.001) {
+    const top = ph * (1 - fv * 0.94) - ph * 0.02;
+    const g = oc.createLinearGradient(0, top, 0, ph);
+    g.addColorStop(0, "rgba(214,255,140,.95)"); g.addColorStop(0.25, "rgba(186,252,82,.92)"); g.addColorStop(1, "rgba(120,200,30,.95)");
+    oc.fillStyle = g; oc.beginPath(); oc.moveTo(0, ph);
+    const amp = ph * (fv < 1 ? 0.03 : 0.012);
+    for (let k = 0; k <= 24; k++) { const xx = (k / 24) * pw; oc.lineTo(xx, top + Math.sin(k / 24 * 9 + now * 4 + i) * amp); }
+    oc.lineTo(pw, ph); oc.closePath(); oc.fill();
+    // 小氣泡
+    oc.fillStyle = "rgba(255,255,255,.55)";
+    for (let k = 0; k < 6; k++) { const yy = ph - ((now * 0.25 + k / 6 + i * 0.13) % 1) * (ph - top); oc.beginPath(); oc.arc(pw * (0.25 + 0.5 * ((k * 0.37 + i * 0.21) % 1)), yy, ph * 0.018, 0, 6.29); oc.fill(); }
+    oc.globalCompositeOperation = "destination-in"; oc.drawImage(maskImg, 0, 0, pw, ph); oc.globalCompositeOperation = "source-over";
+  }
+  ctx.save();
+  ctx.globalAlpha = lit[i] || active ? 1 : 0.55;
+  if (lit[i]) { ctx.shadowColor = GREEN; ctx.shadowBlur = 30 + 12 * Math.sin(now * 3); }
+  ctx.drawImage(off, x, y, w, h);
+  ctx.shadowBlur = lit[i] ? 24 : 0;
+  ctx.drawImage(bubbleImg, x, y, w, h);
+  ctx.restore();
+  // 部位小標
+  const label = LEVELS[i].part, fs = clamp(b.size * 0.15, 11, 16);
+  ctx.save(); ctx.font = `700 ${fs}px ${getComputedStyle(document.body).fontFamily}`;
+  const tw = ctx.measureText(label).width + fs * 1.2;
+  ctx.fillStyle = lit[i] ? GREEN : "rgba(0,0,0,.75)"; ctx.globalAlpha = lit[i] || active ? 1 : 0.7;
+  const lx = b.x - tw / 2, ly = b.y + h / 2 + 2;
+  ctx.beginPath(); ctx.roundRect(lx, ly, tw, fs * 1.7, fs); ctx.fill();
+  ctx.fillStyle = lit[i] ? "#000" : "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(label, b.x, ly + fs * 0.88);
+  ctx.restore();
+}
+function star(c, r, col, glow) {
+  ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(now * 0.8); ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 20 + glow * 30;
+  ctx.beginPath();
+  for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.283 - 1.57, rr = k % 2 ? r * 0.45 : r; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  ctx.closePath(); ctx.fill(); ctx.restore();
+}
+// 每一關畫在畫面上的目標
+function drawTargets(p, ok) {
+  const sw = dist(p.ls, p.rs), ms = mid(p.ls, p.rs), r = sw * 0.09;
+  const t = 0.5 + 0.5 * Math.sin(now * 4);
+  if (li === 0) {
+    for (const s of [p.ls, p.rs]) {
+      const tg = { x: s.x, y: s.y - sw * 0.16 };
+      ctx.save(); ctx.setLineDash([4, 6]); ctx.strokeStyle = "rgba(255,255,255,.6)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(tg.x, tg.y); ctx.stroke(); ctx.restore();
+      dot(tg, r * (ok ? 1.2 : 0.8 + 0.2 * t), ok ? GREEN : "#ffd84a", ok ? 34 : 18);
+    }
+    ctx.save(); ctx.fillStyle = "#fff"; ctx.font = `700 ${clamp(sw * 0.1, 14, 22)}px ${getComputedStyle(document.body).fontFamily}`; ctx.textAlign = "center";
+    ctx.fillText(`${lv.reps} / ${SHRUG_REPS}`, ms.x, ms.y + sw * 0.32); ctx.restore();
+  }
+  if (li === 1) {
+    const hy = ms.y - sw * 1.05;
+    star({ x: ms.x - sw * 0.38, y: hy }, r * 1.3, ok ? GREEN : "#ffd84a", ok ? 1 : t);
+    star({ x: ms.x + sw * 0.38, y: hy }, r * 1.3, ok ? GREEN : "#ffd84a", ok ? 1 : t);
+    if (!ok) for (const w of [p.lw, p.rw]) { ctx.save(); ctx.setLineDash([3, 7]); ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(w.x, w.y); ctx.lineTo(w.x + (ms.x - w.x) * 0.2, hy); ctx.stroke(); ctx.restore(); }
+  }
+  if (li === 2) {
+    // 兩個光點跟著兩隻手腕，越靠近越亮，碰到就連成一條線
+    const a = p.lw, b = p.rw, d = dist(a, b) / sw, k = clamp(1 - (d - 0.5) / 1.2, 0, 1);
+    ctx.save(); ctx.strokeStyle = ok ? GREEN : `rgba(0,218,255,${0.25 + 0.6 * k})`; ctx.lineWidth = ok ? 8 : 2 + 4 * k; ctx.shadowColor = ok ? GREEN : "#00daff"; ctx.shadowBlur = ok ? 40 : 10;
+    if (!ok) ctx.setLineDash([6, 8]);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
+    dot(a, r * (1 + k * 0.5), ok ? GREEN : "#00daff", 30); dot(b, r * (1 + k * 0.5), ok ? GREEN : "#00daff", 30);
+    // 目標區：胸前肩膀高度
+    ctx.save(); ctx.strokeStyle = ok ? GREEN : "rgba(255,255,255,.55)"; ctx.lineWidth = 2; ctx.setLineDash([5, 7]);
+    ctx.beginPath(); ctx.ellipse(ms.x, ms.y + sw * 0.05, sw * 0.32, sw * 0.22, 0, 0, 6.29); ctx.stroke(); ctx.restore();
+  }
+  if (li === 3) {
+    const other = lv.side === "r" ? p.ls : p.rs, w = lv.side === "r" ? p.rw : p.lw;
+    const tg = { x: other.x, y: other.y + sw * 0.05 };
+    ctx.save(); ctx.strokeStyle = ok ? GREEN : "rgba(255,255,255,.7)"; ctx.lineWidth = 3; ctx.setLineDash([6, 8]); ctx.lineDashOffset = -now * 30;
+    ctx.beginPath(); ctx.moveTo(w.x, w.y); ctx.quadraticCurveTo(ms.x, ms.y + sw * 0.5, tg.x, tg.y); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.strokeStyle = ok ? GREEN : "#ffd84a"; ctx.lineWidth = 4; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 20;
+    ctx.beginPath(); ctx.arc(tg.x, tg.y, r * (1.3 + 0.3 * t), 0, 6.29); ctx.stroke(); ctx.restore();
+    dot(w, r * 0.9, ok ? GREEN : "#00daff", 26);
+    // 左右兩半的進度：兩個小膠囊
+    for (let s = 0; s < 2; s++) {
+      const on = lv.sideDone > s || (s === lv.sideDone && ok);
+      const cx = ms.x + (s ? 1 : -1) * sw * 0.62, cy = ms.y - sw * 0.75;   // 頭的兩側，不擋到泡泡
+      ctx.save(); ctx.fillStyle = lv.sideDone > s ? GREEN : on ? "rgba(186,252,82,.55)" : "rgba(255,255,255,.2)"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(cx - sw * 0.14, cy - sw * 0.06, sw * 0.28, sw * 0.12, sw * 0.06); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = lv.sideDone > s ? "#000" : "#fff"; ctx.font = `700 ${clamp(sw * 0.07, 11, 15)}px ${getComputedStyle(document.body).fontFamily}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(s ? "左手" : "右手", cx, cy + 1); ctx.restore();
+    }
+  }
+  if (li === 4) {
+    // 胸口中間的能量核心：手肘打得越開越大
+    const o = lv.open || 0, core = { x: ms.x, y: ms.y + sw * 0.22 };
+    const rr = sw * (0.08 + 0.12 * o) * (1 + 0.05 * t);
+    const g = ctx.createRadialGradient(core.x, core.y, 0, core.x, core.y, rr * 2.2);
+    g.addColorStop(0, "rgba(255,255,255,.95)"); g.addColorStop(0.35, ok ? "rgba(186,252,82,.9)" : "rgba(255,83,145,.75)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(core.x, core.y, rr * 2.2, 0, 6.29); ctx.fill();
+    for (const e of [p.le, p.re]) { ctx.save(); ctx.strokeStyle = ok ? GREEN : "rgba(255,255,255,.4)"; ctx.lineWidth = 2; ctx.setLineDash([3, 6]); ctx.beginPath(); ctx.moveTo(core.x, core.y); ctx.lineTo(e.x, e.y); ctx.stroke(); ctx.restore(); }
+    for (const s of [-1, 1]) { const ex = ms.x + s * sw * 0.85; ctx.save(); ctx.strokeStyle = "rgba(255,216,74,.7)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(ex - s * 14, ms.y); ctx.lineTo(ex + s * 6, ms.y); ctx.lineTo(ex - s * 4, ms.y - 10); ctx.moveTo(ex + s * 6, ms.y); ctx.lineTo(ex - s * 4, ms.y + 10); ctx.stroke(); ctx.restore(); }
+  }
+}
+function bigText(text, sub, k) {
+  ctx.save(); ctx.globalAlpha = clamp(k, 0, 1);
+  const ff = getComputedStyle(document.body).fontFamily, fs = clamp(W * 0.06, 30, 72);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = `700 ${fs}px ${ff}`; ctx.lineWidth = fs * 0.14; ctx.strokeStyle = "#000"; ctx.lineJoin = "round";
+  ctx.strokeText(text, W / 2, H * 0.42); ctx.fillStyle = GREEN; ctx.fillText(text, W / 2, H * 0.42);
+  if (sub) { ctx.font = `700 ${fs * 0.36}px ${ff}`; ctx.lineWidth = 6; ctx.strokeText(sub, W / 2, H * 0.42 + fs * 0.85); ctx.fillStyle = "#fff"; ctx.fillText(sub, W / 2, H * 0.42 + fs * 0.85); }
+  ctx.restore();
+}
+
+// ---------- 每一格 ----------
+let last = performance.now();
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (ts - last) / 1000); last = ts; now = ts / 1000;
+  ctx.clearRect(0, 0, W, H);
+  drawVideo();
+  if (phase === "idle" || phase === "done") return;
+
+  // 姿勢
+  if (mode === "sim") { simK += ((simHold ? 1 : 0) - simK) * Math.min(1, dt * 4); pose = simPose(); }
+  else pose = readPose();
+  if (pose) {
+    if (!sm) sm = JSON.parse(JSON.stringify(pose));
+    for (const k in pose) { sm[k].x += (pose[k].x - sm[k].x) * Math.min(1, dt * 14); sm[k].y += (pose[k].y - sm[k].y) * Math.min(1, dt * 14); }
+  }
+  const has = !!pose && !!sm;
+  $("warn").style.display = phase === "play" && !has ? "block" : "none";
+
+  let ok = false;
+  if (phase === "play") {
+    if (has) {                                           // 偵測不到就暫停計時
+      lvT += dt; stateT += dt;
+      if (lvState === "banner" && stateT > BANNER) { lvState = "go"; stateT = 0; }
+      if (lvState === "go") {
+        ok = judge(sm, dt);
+        if (fill[li] >= 1 && !lit[li]) { lightUp(li); lvState = "success"; stateT = 0; }
+        else if (lvT >= LEVELS[li].sec) { lvState = "timeup"; stateT = 0; }
+      }
+      if ((lvState === "success" || lvState === "timeup") && stateT > SUCCESS) nextLevel();
+    }
+    $("clock").textContent = Math.max(0, Math.ceil(LEVELS[li] ? LEVELS[li].sec - lvT : 0));
+  }
+  if (has) {
+    const spots = bubbleSpots(sm);
+    spots.forEach((s, i) => { const b = bubPos[i]; if (!b) bubPos[i] = s; else { b.x += (s.x - b.x) * Math.min(1, dt * 10); b.y += (s.y - b.y) * Math.min(1, dt * 10); b.size = s.size; } });
+  }
+
+  // 結尾：泡泡用光線依序連起來，最後整副骨架亮起來
+  let glow = 0;
+  if (phase === "ending") {
+    endT += dt;
+    const order = [0, 1, 2, 3, 4].filter((i) => lit[i]);
+    const seg = 1.0;
+    for (let k = 0; k < order.length - 1; k++) {
+      const a = bubPos[order[k]], b = bubPos[order[k + 1]];
+      const u = clamp((endT - k * seg) / seg, 0, 1);
+      if (u > 0 && a && b) glowLine(a, { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }, 7, GREEN, 36);
+    }
+    const allT = Math.max(1, order.length - 1) * seg;
+    glow = clamp((endT - allT) / 0.8, 0, 1);
+    if (endT > allT && endT - dt <= allT) { chime(784, 1.4, 0.22); for (const i of order) litT[i] = now; }
+    if (endT >= ENDING) finish();
+  }
+
+  if (has) {
+    if (phase === "play" && lvState !== "banner") drawTargets(sm, ok);
+    drawSkeleton(sm, glow);
+  }
+  bubPos.forEach((b, i) => drawBubble(i, b, phase === "play" && i === li));
+
+  // 火花
+  for (let k = sparks.length - 1; k >= 0; k--) {
+    const s = sparks[k]; s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 220 * dt;
+    if (s.t > 1) { sparks.splice(k, 1); continue; }
+    ctx.globalAlpha = 1 - s.t; dot(s, 4, s.c, 10); ctx.globalAlpha = 1;
+  }
+
+  // 大字
+  if (phase === "play") {
+    const L = LEVELS[li];
+    if (lvState === "banner") bigText(L.name, L.no, Math.min(stateT * 4, (BANNER - stateT) * 4));
+    if (lvState === "success") bigText("點亮了！", L.part + "能量收集完成", Math.min(stateT * 5, (SUCCESS - stateT) * 4));
+    if (lvState === "timeup") bigText("時間到，下一個！", "做多少都算數", Math.min(stateT * 5, (SUCCESS - stateT) * 4));
+  }
+  if (phase === "ending" && glow > 0) bigText("身體重新連線完成！", "", glow);
+}
+requestAnimationFrame(frame);
+
+function finish() {
+  phase = "done";
+  const n = lit.filter(Boolean).length;
+  $("endMsg").textContent = `點亮了 ${n} / 5 顆青蛙泡泡。` + (n < 5 ? "沒點亮的也沒關係，動起來就是好事。" : "全部點亮！肩頸、手臂、上背、胸口都動到了。");
+  $("endPanel").classList.remove("hidden");
+}
+function stop() {
+  phase = "done"; $("hud").classList.add("hidden"); $("sim").style.display = "none"; $("warn").style.display = "none";
+  $("endMsg").textContent = "已經停止。如果疼痛、麻木或暈眩沒有改善，請找醫師或專業人員。";
+  $("endPanel").classList.remove("hidden");
+}
+
+// ---------- 按鈕、鍵盤 ----------
+$("camBtn").addEventListener("click", () => { chime(0.0001, 0.01, 0.0001); startCam(); });
+$("simStart").addEventListener("click", () => { mode = "sim"; begin(); });
+$("againBtn").addEventListener("click", () => begin());
+$("stopBtn").addEventListener("click", stop);
+const sb = $("simBtn");
+sb.addEventListener("pointerdown", (e) => { simHold = true; sb.setPointerCapture(e.pointerId); });
+sb.addEventListener("pointerup", () => (simHold = false));
+sb.addEventListener("pointercancel", () => (simHold = false));
+addEventListener("keydown", (e) => { if (e.code === "Space" && mode === "sim") { simHold = true; e.preventDefault(); } });
+addEventListener("keyup", (e) => { if (e.code === "Space") simHold = false; });
+// 測試用：網址加 #sim 直接進模擬模式
+if (location.hash === "#sim") { mode = "sim"; begin(); }
+}
+</script>
+</body>
+</html>

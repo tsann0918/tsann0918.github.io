@@ -714,114 +714,300 @@
   .hud-combo-num { font-size: 64px; }
 }
 
-/* ---------- 初始頁：排行榜只佔 40% 寬，左欄佔剩下的 ---------- */
-.g-lobby { flex-wrap: nowrap; }
-.g-lobby > .g-intro { flex: 1 1 0; }
-.g-lobby > .g-board { flex: 0 0 40%; }
-@media (max-width: 760px) {
-  .g-lobby { flex-wrap: wrap; }
-  .g-lobby > .g-intro,
-  .g-lobby > .g-board { flex-basis: 100%; }
-}
-
-/* ---------- 初始頁：3D 青蛙放大、墊在標題和說明後面 ----------
-   位置和大小由 js/slapGame.js 的 layoutHeroFrog() 算：
-   上緣離導覽列 24px、下緣離步驟上方的線 24px、左右對齊步驟那一排的中間 */
-.g-intro { position: relative; }
-.game-page .nav { z-index: 5; }                     /* 青蛙的框比青蛙大一點：導覽列要蓋在它上面，才點得到 */
-.g-lobby .g-titlerow { min-height: 290px; }          /* 原本青蛙佔的高度留著，版面不跳 */
-.g-lobby .g-hero-frog { position: absolute; z-index: 0; width: 320px; height: 290px; }
-.g-lobby .g-intro > :not(.g-titlerow) { position: relative; z-index: 1; }   /* 步驟、按鈕在青蛙前面 */
-.g-lobby .g-title,
-.g-lobby .g-desc {
+/* =========================================================
+   初始頁：國際主義風格（跟首頁同一種感覺）
+   左上：英文＋中文大標題；中間：大青蛙疊在字前面（位置由 js/slapGame.js 的 layoutHeroFrog() 算）；
+   右上：遊戲教學／排行榜（細線列表，一次只開一個）；右下：名字、模式、進入遊戲
+   ========================================================= */
+.game-page .nav { z-index: 5; }
+.g-lobby {
   position: relative;
-  z-index: 1;                 /* 字在青蛙前面 */
-  pointer-events: none;       /* 點字的地方也等於點青蛙（試打） */
+  max-width: none;
+  height: calc(100svh - var(--nav-h, 64px));
+  min-height: 560px;
+  padding: 24px 64px 64px;   /* 跟首頁第一屏一樣：上 24、左右下 64 */
+  gap: 0;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  overflow: hidden;
 }
-
-/* 「點我試打一下」膠囊：放在標題正上方（滑鼠移到青蛙上才出現） */
-.g-lobby .g-titlerow {
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-end;
-  gap: 12px;
-}
-.g-lobby .g-hero-tip {
+/* 左：大標題（字在青蛙後面，點字也等於點青蛙） */
+.g-lobby .g-intro {
   position: relative;
-  left: auto;
-  bottom: auto;
   z-index: 1;
-  transform: none;
+  flex: 1 1 auto;
+  display: block;
+  pointer-events: none;
 }
-.g-titlerow:has(.g-hero-frog:hover) .g-hero-tip { opacity: 1; }
+.g-lobby .g-title {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: min(2.2vw, 3svh);
+  font-family: var(--font-tc);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ink-900);
+}
+.g-title-en {
+  font-size: min(7.6vw, 12.5svh);
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.g-title-zh {
+  font-size: min(5.6vw, 9.2svh);
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
 
-/* ---------- 結算頁：排行榜只佔 40% ---------- */
-.g-result { flex-wrap: nowrap; }
-.g-result > .g-res { flex: 1 1 0; }
-.g-result > .g-board { flex: 0 0 40%; }
-/* 3D 分數：拿掉後面的青蛙之後放大，佔滿整排 */
-.g-result .g-res-score { max-width: none; height: 190px; }
-/* 推薦項目左邊的 3D 青蛙：跟原本的圖一樣大（約 96px 寬）；
-   畫布比框大（js 的 overscan），打擊特效可以蓋到旁邊的字；整個推薦區疊在下面按鈕的上面 */
-.g-result .g-reco { position: relative; z-index: 2; }
-.g-result .g-reco > .g-res-frog { flex: 0 0 110px; width: 110px; height: 100px; margin: -7px; position: relative; cursor: pointer; }
-@media (max-width: 760px) {
-  .g-result { flex-wrap: wrap; }
-  .g-result > .g-res,
-  .g-result > .g-board { flex-basis: 100%; }
-  .g-result .g-res-score { height: 110px; }
+/* 中：大青蛙（疊在字前面，透過玻璃看得到字） */
+.g-lobby .g-hero-frog {
+  position: absolute;
+  z-index: 6;                 /* 疊在所有圖層上面（大標題、右邊那一欄都在它下面） */
+  pointer-events: none;       /* 不擋住下面的按鈕；點到青蛙本身才打（js/slapGame.js 判斷） */
+}
+.g-lobby .g-hero-frog canvas { pointer-events: none; }
+.g-lobby .g-hero-frog canvas { display: block; }   /* 液態玻璃：青蛙會折射後面的大字（js/slapGame.js 的 drawHeroBg） */
+.g-lobby .g-hero-tip {
+  position: absolute;
+  z-index: 3;
+  transform: none;
+  bottom: auto;
+}
+.g-lobby:has(.g-hero-frog:hover) .g-hero-tip { opacity: 1; }
+
+/* 右：上面是教學／排行榜，下面是開始 */
+.g-side {
+  position: relative;
+  z-index: 4;                 /* 蓋在青蛙的框上面，才點得到 */
+  flex: 0 0 clamp(300px, 26vw, 400px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 0;
+}
+/* 打開的那一塊撐滿剩下的高度；排行榜太長時只有第 4 名以後的名單自己捲動（頒獎台的青蛙不會被切到） */
+.g-acc { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.g-acc-item.is-open { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.g-acc-item.is-open .g-acc-body { min-height: 0; display: flex; flex-direction: column; }
+.g-acc-item .g-acc-body[hidden] { display: none; }
+:is(.g-lobby, .r-side) .g-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.g-lobby .g-podium, .g-lobby .g-board-status, .g-lobby .g-steps { flex: none; }
+.g-acc-h { margin: 0; font: inherit; }
+.g-acc-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--ink-900);
+  background: none;
+  font: inherit;
+  font-size: var(--fs-16);
+  font-weight: 700;
+  letter-spacing: var(--ls-ui);
+  color: var(--ink-900);
+  text-align: left;
+  cursor: pointer;
+}
+.g-acc-head:hover { background: var(--lime-50); }
+.g-acc-head:focus-visible { outline: 3px solid var(--lime-500); outline-offset: -3px; }
+.g-acc-arrow { margin-left: auto; font-weight: 400; transition: transform 0.25s; }
+.g-acc-item.is-open .g-acc-arrow { transform: rotate(90deg); }   /* 打開：↗ 轉成 ↘ */
+.g-acc-body { padding: 4px 0 20px; }
+.g-acc-head .g-board-info { font-weight: 400; font-size: var(--fs-12); color: var(--ink-600); letter-spacing: var(--ls-ui); }
+
+/* 遊戲教學：細線列表 */
+.g-lobby .g-steps {
+  display: block;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: step;
+}
+.g-lobby .g-steps li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 2px;
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--ink-900);
+  counter-increment: step;
+}
+/* 編號：粗體的 1、2、3，上下置中在這一列的高度 */
+.g-lobby .g-step-no { grid-row: span 2; align-self: center; font-size: var(--fs-16); font-weight: 700; letter-spacing: 0; color: var(--ink-900); }
+.g-lobby .g-step-no::before { content: counter(step); }
+.g-lobby .g-steps b { font-size: var(--fs-14); font-weight: 700; letter-spacing: var(--ls-ui); }
+.g-lobby .g-steps li > span:last-child { font-size: var(--fs-12); color: var(--ink-600); }
+
+/* 排行榜：黑白極簡（大廳、結算頁）——平面白底黑線框的台子、沒有青蛙和愛心、沒有模式標籤 */
+:is(.g-lobby, .r-side) .g-board { flex: none; gap: 0; }
+:is(.g-lobby, .r-side) .g-acc-item:not(.is-open) { display: block; }
+:is(.g-lobby, .r-side) .g-acc-item.is-open { display: flex; flex: 0 1 auto; }
+:is(.g-lobby, .r-side) .g-podium { gap: 8px; padding-top: 16px; align-items: flex-end; }
+:is(.g-lobby, .r-side) .g-podium .p1 { --h: 120px; }
+:is(.g-lobby, .r-side) .g-podium .p2 { --h: 90px; }
+:is(.g-lobby, .r-side) .g-podium .p3 { --h: 70px; }
+:is(.g-lobby, .r-side) .g-podium li { gap: 4px; }
+:is(.g-lobby, .r-side) .g-podium .pd-name, :is(.g-lobby, .r-side) .g-podium .pd-combo { left: 0; }
+:is(.g-lobby, .r-side) .g-podium .pd-name, :is(.g-lobby, .r-side) .g-podium .p1 .pd-name { font-size: var(--fs-14); font-weight: 700; }
+:is(.g-lobby, .r-side) .g-podium .pd-combo { margin-top: 0; font-size: var(--fs-12); }
+:is(.g-lobby, .r-side) .pd-block { height: var(--h); border: 1px solid var(--ink-900); background: var(--white); }
+:is(.g-lobby, .r-side) .pd-block svg { display: none; }
+:is(.g-lobby, .r-side) .pd-text { right: 0; height: 100%; padding: 10px; gap: 2px; }
+:is(.g-lobby, .r-side) .pd-rank { color: var(--ink-900); }
+:is(.g-lobby, .r-side) .pd-score { font-size: 20px; }
+:is(.g-lobby, .r-side) .mode-tag, :is(.g-lobby, .r-side) .pd-heart { display: none; }
+:is(.g-lobby, .r-side) .g-list li { grid-template-columns: 32px minmax(0, 1fr) 90px; height: 40px; border-top: 0; border-bottom: 1px solid var(--ink-900); }
+:is(.g-lobby, .r-side) .g-list .r { color: var(--ink-900); }
+:is(.g-lobby, .r-side) .g-list .c { display: none; }
+:is(.g-lobby, .r-side) .g-list .s { font-size: var(--fs-16); font-weight: 400; }
+:is(.g-lobby, .r-side) .g-list li.is-me { background: none; font-weight: 700; }
+:is(.g-lobby, .r-side) .g-list li.is-me .s { font-weight: 700; }
+:is(.g-lobby, .r-side) .g-board-status { margin-top: 8px; }
+
+/* 開始：名字、模式（文字切換）、進入遊戲，全部靠右 */
+.g-lobby .g-start {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 16px;
+  max-width: none;
+  padding: 0;
+}
+.g-lobby .g-start .g-field { width: min(100%, 300px); flex: none; }   /* 名字膠囊短一點，靠右 */
+.g-lobby .g-mode { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; }
+.g-lobby .g-mode-legend { float: none; padding: 0; margin: 0 10px 0 0; font-size: var(--fs-12); letter-spacing: var(--ls-ui); color: var(--ink-600); }
+.g-lobby .g-mode-opt span {
+  min-height: 0;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: var(--fs-14);
+  color: var(--ink-600);
+  transition: color 0.2s;
+}
+.g-lobby .g-mode-opt:hover span { background: none; color: var(--ink-900); }
+.g-lobby .g-mode-opt input:checked + span { background: none; color: var(--ink-900); font-weight: 700; text-decoration: underline; text-underline-offset: 6px; }
+.g-lobby .g-mode-opt input:focus-visible + span { box-shadow: none; outline: 2px solid var(--lime-500); outline-offset: 2px; }
+.g-mode-sep { color: var(--ink-600); font-size: var(--fs-14); }
+.g-lobby .g-hint { margin: -8px 0 0; min-height: 0; text-align: right; }
+.g-lobby .g-hint:empty { display: none; }
+
+/* 手機、直拿的平板：由上往下排（大標題 → 青蛙 → 教學／排行榜 → 開始） */
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
+  .g-lobby { flex-direction: column; height: auto; min-height: 0; padding: 28px 20px 56px; gap: 24px; overflow: visible; overflow-x: clip; }   /* 青蛙的畫布比框大，左右切掉才不會讓整頁可以橫向捲動 */
+  .g-title-en { font-size: 15vw; }
+  .g-title-zh { font-size: 11vw; }
+  .g-lobby .g-hero-frog { position: relative; z-index: 2; width: 100%; height: auto; aspect-ratio: 1.18 / 1; margin: -12vw 0 -4vw; }
+  .g-lobby .g-hero-tip { position: static; align-self: center; opacity: 1; margin-top: -8px; }
+  .g-side { flex: none; width: 100%; gap: 32px; }
+  .g-acc { overflow: visible; }
 }
 
 /* =========================================================
-   第二關：康康舞曲節拍打擊（js/cancanLevel.js）
+   結算頁（國際主義風格，跟大廳同一套對齊）
+   左（白底）：這一局的青蛙置中，下面是 3D 彩虹玻璃字的推薦名稱、說明、連結
+     左邊線 64px；青蛙和推薦名稱的中心對齊
+   右（萊姆綠資訊欄）：寬度、位置跟大廳右邊那一欄一樣；全部靠左、字級統一 14px（分數除外）
+   上緣 24px、下緣 64px 兩邊對齊
    ========================================================= */
-.cc-root {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: none;
-  overflow: hidden;
-  background: #141414;
-  color: var(--white);
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.g-result {
+  position: relative;
+  max-width: none;
+  height: calc(100svh - var(--nav-h, 64px));
+  min-height: 600px;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  flex-wrap: nowrap;
 }
-.game-page[data-view="cancan"] .cc-root { display: block; }
-.game-page[data-view="cancan"] { overflow: hidden; }
-.game-page[data-view="cancan"] .nav { display: none; }
-.cc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.cc-hud {
-  position: absolute; top: 24px; left: 32px; right: 32px; z-index: 2;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+.r-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 64px 64px;
 }
-.cc-pills { display: flex; gap: 8px; flex-wrap: wrap; }
-.cc-progress { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: rgba(255,255,255,.12); z-index: 2; }
-.cc-progress span { display: block; height: 100%; width: 0; background: var(--lime-500); }
-/* 滑鼠模式：畫面下方三顆打擊按鈕（鏡頭模式不顯示） */
-.cc-pads {
-  position: absolute; left: 50%; bottom: 28px; z-index: 2; transform: translateX(-50%);
-  display: flex; gap: 12px; width: min(640px, calc(100% - 48px));
+.r-frog { position: relative; flex: 1 1 auto; min-height: 160px; cursor: pointer; }
+.r-frog canvas { display: block; }
+.r-name { position: relative; flex: none; height: clamp(64px, 8.4vw, 132px); margin-top: 24px; cursor: pointer; }
+.r-name canvas { position: absolute; inset: 0; }
+.r-desc { margin-top: 20px; font-size: var(--fs-20); line-height: 1.5; letter-spacing: var(--ls-body); color: var(--ink-600); }
+.r-link { align-self: flex-start; margin-top: 24px; }
+
+.r-side {
+  flex: 0 0 calc(clamp(300px, 26vw, 400px) + 96px);   /* 內容寬度跟大廳右邊那一欄一樣，右緣也對齊 */
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 24px 64px 64px 32px;
+  background: var(--lime-500);
+  font-size: var(--fs-14);
+  letter-spacing: var(--ls-body);
+  container-type: inline-size;
 }
-.cc-root.is-camera .cc-pads { display: none; }
-.cc-pad {
-  flex: 1; min-height: 64px; border: 1px solid var(--ink-900); border-radius: 16px;
-  background: var(--white); color: var(--ink-900); font: inherit; font-size: var(--fs-16);
-  display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+.r-title { margin: 0; font-size: var(--fs-14); font-weight: 400; line-height: 1.5; letter-spacing: var(--ls-body); }
+.r-score {
+  margin: 8px 0 20px;
+  font-size: 21cqw;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.cc-pad small { color: var(--ink-600); font-size: var(--fs-12); }
-.cc-pad.on { background: var(--lime-500); }
-.cc-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--ink-900); flex: none; }
-/* 開始前的說明卡 */
-.cc-card {
-  position: absolute; left: 50%; top: 50%; z-index: 3; transform: translate(-50%, -50%);
-  width: min(560px, calc(100% - 40px)); padding: 32px 32px 28px;
-  border: 1px solid var(--ink-900); border-radius: 24px; background: var(--white); color: var(--ink-900);
-  display: grid; gap: 14px; text-align: center;
+.r-stats { margin: 0; border-top: 1px solid var(--ink-900); }
+.r-stats > div { display: flex; justify-content: space-between; align-items: center; height: 36px; border-bottom: 1px solid var(--ink-900); }
+.r-stats dt, .r-stats dd { margin: 0; font-size: var(--fs-14); letter-spacing: var(--ls-body); color: var(--ink-900); }
+.r-acc { flex: 0 1 auto; margin-top: 0; }
+.r-side .g-acc-head { min-height: 36px; font-size: var(--fs-14); font-weight: 400; letter-spacing: var(--ls-body); }
+.r-side .r-board-head { cursor: default; }
+.r-side .r-board-head:hover { background: none; }   /* 排行榜常駐打開：標題列只是標題，不能按 */
+.r-side .g-acc-head .g-board-info { margin-left: 8px; }
+.r-side .pd-block { background: transparent; }
+.r-actions { margin-top: auto; padding-top: 24px; display: flex; flex-direction: column; gap: 8px; }
+.r-actions .g-btn { width: 100%; min-height: 44px; font-size: var(--fs-14); }
+.r-actions .g-btn:not(.g-btn-dark):hover { background: var(--white); }
+
+/* 分享視窗：白卡片、黑線框，中間一個 QR code */
+.r-share { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); padding: 20px; }
+.r-share[hidden] { display: none; }
+.r-share-card { width: min(360px, 100%); display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px; background: var(--white); border: 1px solid var(--ink-900); border-radius: 24px; }
+.r-share-head { align-self: stretch; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--ink-900); padding-bottom: 12px; }
+.r-share-head h2 { margin: 0; font-size: var(--fs-16); font-weight: 700; letter-spacing: var(--ls-ui); }
+.r-share-x { width: 36px; height: 36px; border: 0; background: none; font-size: 24px; line-height: 1; cursor: pointer; }
+.r-share-qr { width: 220px; height: 220px; image-rendering: pixelated; }
+.r-share-tip { margin: 0; text-align: center; font-size: var(--fs-14); line-height: 1.6; }
+.r-share-msg { margin: -8px 0 0; min-height: 1.4em; font-size: var(--fs-12); color: var(--ink-600); }
+
+/* 成績圖頁（手機掃 QR 打開） */
+.game-page[data-view="card"] .g-card { display: block; }
+.game-page[data-view="card"] .nav { display: none; }
+.g-card { min-height: 100svh; padding: 20px; }
+.c-stage { position: fixed; left: 0; top: 0; width: 1100px; height: 900px; z-index: -1; pointer-events: none; }
+.c-frog { position: absolute; left: 0; top: 0; width: 1100px; height: 640px; }
+.c-name { position: absolute; left: 0; top: 660px; width: 1100px; height: 150px; }
+.c-wrap { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 16px; background: var(--white); min-height: calc(100svh - 40px); }
+.c-status { margin: 40vh 0 0; font-size: var(--fs-14); color: var(--ink-600); }
+.c-img { display: block; width: 100%; height: auto; border: 1px solid var(--ink-900); }
+.c-tip { margin: 0; font-size: var(--fs-14); }
+.c-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+/* 手機、直拿的平板：上下排（青蛙＋推薦 → 資訊欄） */
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
+  .g-result { flex-direction: column; height: auto; min-height: 0; }
+  .r-main { padding: 24px 20px 32px; }
+  .r-frog { flex: none; height: 70vw; }
+  .r-name { height: 13vw; }
+  .r-desc { font-size: var(--fs-16); }
+  .r-side { flex: none; padding: 24px 20px 40px; }
+  .r-actions { margin-top: 24px; }
 }
-.cc-card[hidden] { display: none; }
-.cc-card-cap { font-size: var(--fs-12); letter-spacing: var(--ls-label); color: var(--ink-600); }
-.cc-card-title { font-size: var(--fs-28); font-weight: 700; letter-spacing: var(--ls-title); }
-.cc-card-lead { font-size: var(--fs-14); color: var(--ink-600); line-height: var(--lh-body); }
-.cc-legend { display: grid; gap: 8px; text-align: left; margin: 4px 0 6px; }
-.cc-leg { display: grid; grid-template-columns: 14px 6.5em minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--ink-line); border-radius: 12px; font-size: var(--fs-14); }
-.cc-leg kbd { display: inline-block; min-width: 1.8em; padding: 0 6px; border: 1px solid var(--ink-900); border-radius: 6px; text-align: center; font-weight: 700; }
-.cc-go { justify-self: center; }
-.cc-card-count { font-size: var(--fs-12); color: var(--ink-600); }
