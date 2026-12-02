@@ -319,7 +319,7 @@ layoutFrogs();
 new ResizeObserver(layoutHeroFrog).observe($("lobby"));
 window.addEventListener("resize", layoutFrogs);
 if (document.fonts) document.fonts.ready.then(layoutFrogs);
-const resFrog = createFrogSlap($("resFrog"), { ...decoFrogOpts, cameraDist: 4.6, overscan: 1.4 });   // 結算頁左邊的大青蛙：畫布放大 1.4 倍，打擊光環、星星不會被切掉
+const resFrog = createFrogSlap($("resFrog"), { ...decoFrogOpts, cameraDist: 3.6, overscan: 1.4 });   // 結算頁左邊的大青蛙：畫布放大 1.4 倍，打擊光環、星星不會被切掉
 // 裝飾用的青蛙（大廳大青蛙、結算頁小青蛙、頒獎台青蛙）被打：巴掌聲＋呱一聲，越大力聲音越高
 // （瀏覽器規定使用者點過頁面之後才能出聲；還不能出聲時就只打不出聲）
 function slapSoundOn(f) {

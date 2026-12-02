@@ -938,9 +938,9 @@
 }
 .r-frog { position: relative; flex: 1 1 auto; min-height: 160px; cursor: pointer; }
 .r-frog canvas { display: block; }
-.r-name { position: relative; flex: none; height: clamp(64px, 8.4vw, 132px); margin-top: 24px; cursor: pointer; }
+.r-name { position: relative; flex: none; height: clamp(56px, min(8.4vw, 13svh), 132px); margin-top: 16px; cursor: pointer; }
 .r-name canvas { position: absolute; inset: 0; }
-.r-desc { margin-top: 20px; font-size: var(--fs-20); line-height: 1.5; letter-spacing: var(--ls-body); color: var(--ink-600); }
+.r-desc { margin-top: 16px; font-size: var(--fs-20); line-height: 1.5; letter-spacing: var(--ls-body); color: var(--ink-600); }
 .r-link { align-self: flex-start; margin-top: 24px; }
 
 .r-side {
@@ -967,13 +967,14 @@
 .r-stats { margin: 0; border-top: 1px solid var(--ink-900); }
 .r-stats > div { display: flex; justify-content: space-between; align-items: center; height: 36px; border-bottom: 1px solid var(--ink-900); }
 .r-stats dt, .r-stats dd { margin: 0; font-size: var(--fs-14); letter-spacing: var(--ls-body); color: var(--ink-900); }
-.r-acc { flex: 0 1 auto; margin-top: 0; }
+.r-acc { flex: 1 1 auto; min-height: 0; margin-top: 0; overflow: hidden; }   /* 排行榜塞不下時只縮名單，不會蓋到下面的按鈕 */
 .r-side .g-acc-head { min-height: 36px; font-size: var(--fs-14); font-weight: 400; letter-spacing: var(--ls-body); }
 .r-side .r-board-head { cursor: default; }
 .r-side .r-board-head:hover { background: none; }   /* 排行榜常駐打開：標題列只是標題，不能按 */
 .r-side .g-acc-head .g-board-info { margin-left: 8px; }
 .r-side .pd-block { background: transparent; }
-.r-actions { margin-top: auto; padding-top: 24px; display: flex; flex-direction: column; gap: 8px; }
+.r-side .g-list { display: none; }   /* 結算頁的排行榜只顯示前三名頒獎台（自己的名次寫在上面「名次」那一列） */
+.r-actions { flex: none; margin-top: auto; padding-top: 24px; display: flex; flex-direction: column; gap: 8px; }
 .r-actions .g-btn { width: 100%; min-height: 44px; font-size: var(--fs-14); }
 .r-actions .g-btn:not(.g-btn-dark):hover { background: var(--white); }
 
@@ -1000,6 +1001,23 @@
 .c-img { display: block; width: 100%; height: auto; border: 1px solid var(--ink-900); }
 .c-tip { margin: 0; font-size: var(--fs-14); }
 .c-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+/* 比較矮的螢幕（筆電）：資訊欄縮小一點，排行榜才放得下 */
+@media (max-height: 800px) {
+  .r-score { font-size: 17cqw; margin-bottom: 14px; }
+  .r-stats > div { height: 32px; }
+  .r-side .g-acc-head { min-height: 32px; }
+  .r-side .g-podium { padding-top: 8px; }
+  .r-side .g-podium .p1 { --h: 76px; }
+  .r-side .g-podium .p2 { --h: 58px; }
+  .r-side .g-podium .p3 { --h: 46px; }
+  .r-side .pd-text { padding: 6px 8px; }
+  .r-side .pd-score { font-size: 16px; }
+  .r-side .g-podium .pd-combo { display: none; }
+  .r-side .g-list li { height: 32px; }
+  .r-actions { padding-top: 16px; }
+  .r-actions .g-btn { min-height: 40px; }
+}
 
 /* 手機、直拿的平板：上下排（青蛙＋推薦 → 資訊欄） */
 @media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
