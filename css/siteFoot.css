@@ -1,0 +1,71 @@
+/* ===== 全站頁尾（跟資訊頁 eye／organ／arm-detail 同一款；那三頁用 base.css 裡同樣的樣式） =====
+   沒有載入 base.css 的頁面載這一支。顏色、字體都有預設值，沒有 style.css 的頁面也能用 */
+.site-foot {
+  margin-top: 120px;
+  padding: 48px 64px 32px;
+  border-top: 1px solid var(--ink-900, #000);
+  background: var(--white, #fff);
+  font-family: "ZevHeiTC-N Web", "Noto Sans TC", sans-serif;
+  font-variation-settings: "wdth" 120;
+  color: var(--ink-900, #000);
+}
+.site-foot p { margin: 0; }
+.site-foot-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 48px;
+}
+.site-foot-logo {
+  font-family: var(--font-logo, "ZevHeiTC-N Web"), "ZevHeiTC-N Web", sans-serif;
+  font-size: clamp(72px, 9vw, 160px);
+  line-height: 0.85;
+  letter-spacing: 0.04em;
+  color: var(--ink-900, #000);
+}
+.site-foot-links {
+  display: flex;
+  gap: 64px;
+}
+.site-foot-links div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.site-foot .t-label {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+  color: var(--ink-600, #5f5f5f);
+}
+.site-foot-links a {
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  color: var(--ink-900, #000);
+  text-decoration: none;
+}
+.site-foot-links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.site-foot-bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--gray-100, #edebeb);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--ink-600, #5f5f5f);
+}
+@media (max-width: 760px) {
+  .site-foot { padding: 40px 20px 24px; }
+  .site-foot-top { flex-direction: column; align-items: flex-start; }
+  .site-foot-links { gap: 40px; }
+  .site-foot-bottom { flex-direction: column; }
+}
+/* 目前所在的頁面：灰字、不加底線（跟導覽列一樣標出現在在哪） */
+.site-foot-links a[aria-current="page"] { color: var(--ink-600, #5f5f5f); pointer-events: none; }
+@media (max-width: 760px) { .site-foot-links { flex-wrap: wrap; gap: 32px 40px; } }

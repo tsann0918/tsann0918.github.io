@@ -190,3 +190,7 @@ body.theme-line {
   .site-foot-links { gap: 40px; }
   .site-foot-bottom { flex-direction: column; }
 }
+
+/* 頁尾：目前所在的頁面灰字；窄畫面四欄自動換行 */
+.site-foot-links a[aria-current="page"] { color: var(--ink-600); pointer-events: none; }
+@media (max-width: 760px) { .site-foot-links { flex-wrap: wrap; gap: 32px 40px; } }

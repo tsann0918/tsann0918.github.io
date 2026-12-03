@@ -22,7 +22,7 @@ export function createScreenPatch(opt = {}) {
     trayRight: 28, // 貼布盒整組（袋子＋膠囊）距離畫面右邊（像素）
     trayBottom: 24, // 貼布盒整組距離畫面下緣（像素）
     badgeGap: 8, // 袋子與下方膠囊的間距（像素）
-    avoid: ".site-footer-home", // 捲到最下面時，貼布盒停在這個按鈕上面（不重疊）
+    avoid: ".site-foot", // 捲到最下面時，貼布盒停在頁尾上面（不重疊）
     avoidGap: 24, // 停在按鈕上面時，跟按鈕的距離（像素）
     waveColor: "200, 250, 110", // 發光顏色 #c8fa6e（R, G, B）
     waveTime: 1100, // 光波擴散時間（毫秒）

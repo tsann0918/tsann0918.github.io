@@ -1042,3 +1042,6 @@
   .r-side { flex: none; padding: 24px 20px 40px; }
   .r-actions { margin-top: 24px; }
 }
+/* 全站頁尾：遊戲進行中、分享成績卡時不顯示 */
+body[data-view="play"] .site-foot,
+body[data-view="card"] .site-foot { display: none; }

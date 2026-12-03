@@ -6,7 +6,7 @@
 import { createPouchEntrance } from "./pouchEntrance.js?v=20261203g";
 import { createPouchDisplay } from "./pouchDisplay.js?v=20261203b";
 import { createLayersFx } from "./layersFx.js?v=20261202a";
-import { createScreenPatch } from "./screenPatch.js?v=20261203c";
+import { createScreenPatch } from "./screenPatch.js?v=20261203h";
 
 // 使用者是否開啟「減少動態效果」
 const reduceMotion = window.matchMedia(
