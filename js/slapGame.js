@@ -10,6 +10,7 @@
    ========================================================= */
 import { createFrogSlap } from './frogSlap.js';
 import { createScore3D } from './score3d.js';
+import { createBubblePanel } from './bubblePanel.js';
 import { fmt, STAGE_TEXT, MODE_TEXT, loadScores, addScore, sortScores, syncAndLoad, statusText } from './slapScores.js';
 
 /* ---------- 可以自己調的參數 ---------- */
@@ -52,9 +53,9 @@ const CONFIG = {
 
   // 結算時依分數推薦商品（⚠ 範例資料，請換成商店的真實商品）
   PRODUCTS: [
-    { minScore: 0,    name: "【範例】F-TRANSFER 體驗單片",   desc: "力道還很溫柔，先從一片開始，把痠痛轉給青蛙吧。", url: "store.html" },
-    { minScore: 2888, name: "【範例】F-TRANSFER 6 片入夾鏈袋", desc: "青蛙的臉都腫了，你的肩頸應該也差不多。", url: "store.html" },
-    { minScore: 7777, name: "【範例】F-TRANSFER 家庭號",       desc: "青蛙已經被你打到愛上你了，痠痛太多請直接囤貨。", url: "store.html" },
+    { minScore: 0,    name: "哎。要好好運動呀",   desc: "不累不累丸吃下去，能臥推200kg", url: "store.html" },
+    { minScore: 2888, name: "哎。要好好運動呀", desc: "不累不累丸吃下去，能臥推200kg", url: "store.html" },
+    { minScore: 7777, name: "很棒!!!!!!!",       desc: "青蛙貼布買回家囤一下吧", url: "store.html" },
     { minScore: 19999, name: "頭好壯壯，讀設計的好肉體",          desc: "有夠蛙賽，建議就讀國立台灣藝術大學視覺傳達設計學系。",
       url: "https://vcd.ntua.edu.tw", newTab: true, label: "去系上看看 ↗" }   // 外部網站：另開分頁
   ],
@@ -1464,11 +1465,14 @@ function endGame() {
   timeEl.parentElement.classList.remove("urgent");
   clearInterval(countdownTimer);
   breakCombo(false);
-  l1 = { score, hits, maxCombo, stage: frogStage };
+  // 分數到了但還沒來得及變身（時間剛好到）：結算照分數算階段，青蛙、推薦、色塊才會一致
+  const scoreStage = score >= CONFIG.STAGE4_AT ? 4 : score >= CONFIG.STAGE3_AT ? 3 : score >= CONFIG.STAGE2_AT ? 2 : 1;
+  l1 = { score, hits, maxCombo, stage: Math.max(frogStage, scoreStage) };
   showResult();
 }
 
 // 記錄成績、顯示結算頁
+let bubblePanel = null;                          // 階段 4 的 3D 泡泡色塊（用到才建立）
 function showResult() {
   const total = l1.score;
   resultScore = total;
@@ -1483,9 +1487,12 @@ function showResult() {
   // 結算頁
   $("resName").textContent = playerName;
   $("resStage").textContent = STAGE_TEXT[l1.stage];
+  $("result").dataset.stage = String(l1.stage);   // 右邊色塊跟著這一局的階段換色
+  if (l1.stage >= 4) { bubblePanel = bubblePanel || createBubblePanel(document.querySelector("#result .r-side")); bubblePanel.setActive(true); }
+  else if (bubblePanel) bubblePanel.setActive(false);   // 階段 4：右邊色塊換成 3D 泡泡膜（顏色跟 3D 字一起流動）
   const p = recommend(total);
   $("recoName").textContent = p.name;
-  recoName3d.show(p.name);
+  try { recoName3d.show(p.name); } catch (e) { console.warn("3D 推薦名稱建模失敗", e); }   // 字出錯也不能卡住結算
   shareData = { n: playerName, s: total, h: l1.hits, c: l1.maxCombo, g: l1.stage, p: CONFIG.PRODUCTS.indexOf(p), r: 0 };
   $("recoDesc").textContent = p.desc;
   const reco = $("recoLink");
@@ -1577,7 +1584,17 @@ async function renderCard(d) {
   const x = cv.getContext("2d"); x.scale(K, K);
   const PW = 536, PX = W - PW, PAD = 64, IN = 32;   // 右邊萊姆綠資訊欄
   x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
-  x.fillStyle = "#c8fa6e"; x.fillRect(PX, 0, PW, H);
+  {   // 右邊色塊跟結算頁一樣：1–2 萊姆綠、3 粉紅、4 泡泡彩虹
+    const g = +d.g || 1;
+    if (g >= 4) {
+      x.fillStyle = "#f4f7ff"; x.fillRect(PX, 0, PW, H);
+      for (const [cx, cy, r, col] of [[0, 0, 1.1, "rgba(200,250,110,0.95)"], [1, 0.45, 0.9, "rgba(0,218,255,0.42)"], [0.3, 1, 1.1, "rgba(255,186,209,0.95)"]]) {
+        const gr = x.createRadialGradient(PX + cx * PW, cy * H, 0, PX + cx * PW, cy * H, r * H * 0.75);
+        gr.addColorStop(0, col); gr.addColorStop(1, "rgba(255,255,255,0)");
+        x.fillStyle = gr; x.fillRect(PX, 0, PW, H);
+      }
+    } else { x.fillStyle = g === 3 ? "#ffbad1" : "#c8fa6e"; x.fillRect(PX, 0, PW, H); }
+  }
   // 左：FROGet、青蛙、3D 推薦名稱、說明
   x.fillStyle = "#000"; x.textBaseline = "top";
   x.font = `500 30px ${FF}`; x.letterSpacing = "4px"; x.fillText("FROGet", PAD, 40); x.letterSpacing = "0px";

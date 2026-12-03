@@ -14,11 +14,9 @@
       rel="stylesheet"
     />
     <!-- 共用：變數、導覽列（style.css）；膠囊按鈕、頁尾（shop.css）；商店頁專用（store.css） -->
-    <!-- 網站字型：宙黑體 ZevHeiTC-N（OFL 授權，檔案在 fonts/） -->
-    <link rel="stylesheet" href="css/zevheitc_n.css" />
     <link rel="stylesheet" href="css/style.css" />
     <link rel="stylesheet" href="css/shop.css" />
-    <link rel="stylesheet" href="css/store.css" />
+    <link rel="stylesheet" href="css/store.css?v=1203e" />
     <!-- three.js 路徑（3D 主視覺使用，跟其他頁同一版） -->
     <script type="importmap">
       {
@@ -28,19 +26,43 @@
         }
       }
     </script>
+  <script>
+  /* 離開這頁時馬上釋放所有 3D 畫面（WebGL）。瀏覽器同時能開的 3D 畫面有上限，
+     舊頁面的還沒釋放、新頁面又開了好幾個，最先開的那個（開場動畫）就會被瀏覽器關掉，變成一片空白。 */
+  window.addEventListener('pagehide', function () {
+    document.querySelectorAll('canvas').forEach(function (c) {
+      try {
+        var gl = c.__gl || null;
+        if (!gl) return;
+        var ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext();
+      } catch (e) {}
+    });
+  });
+  // 按「上一頁」回到這頁時（瀏覽器直接拿快取的舊畫面），3D 已經釋放了，重新載入一次
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+  // 記下每個畫布的 3D 內容，離開時才找得到（不改變任何畫面行為）
+  (function () {
+    var orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type) {
+      var ctx = orig.apply(this, arguments);
+      if (ctx && /webgl/.test(type)) this.__gl = ctx;
+      return ctx;
+    };
+  })();
+</script>
+    <link rel="stylesheet" href="css/zevheitc_n.css" />
     <link rel="stylesheet" href="css/navDrop.css" />
-</head>
+  </head>
   <body class="shop-page store-page">
     <!-- 導覽列 -->
     <header class="nav">
       <a class="logo" href="index.html">
         <span class="logo-line1"><span class="logo-name">FROGet</span></span>
       </a>
-      <nav class="menu">
+      <nav class="menu" aria-label="主選單">
         <a href="about.html">關於我們</a>
         <a href="store.html" aria-current="page">商店</a>
         <a href="game.html">解壓遊戲</a>
-        <!-- 詳細資訊：滑鼠移上去（手機點一下）出現下拉選單（js/navDrop.js） -->
         <div class="nav-drop">
           <button class="nav-drop-btn" type="button" aria-haspopup="true" aria-expanded="false">
             詳細資訊
@@ -51,9 +73,7 @@
             <a href="arm-detail.html">手臂</a>
           </div>
         </div>
-        <a class="cart-button" href="#"
-          >購物車 (<span id="cart-count">0</span>)</a
-        >
+        <a class="cart-button" href="cart.html">購物車 (<span id="cart-count">0</span>)</a>
       </nav>
     </header>
 
@@ -73,12 +93,10 @@
         ></canvas>
         <!-- 商品入口：動畫最後淡入，位置跟著 3D 泡泡 -->
         <div class="hero-label" id="hero-label-a">
-          <span class="hero-label-tag">＊呱＊</span>
           <span class="hero-label-name">青蛙貼布</span>
           <a class="hero-label-link" href="patch.html">看商品 <span class="hover-arrow ha-right" aria-hidden="true">→</span></a>
         </div>
         <div class="hero-label" id="hero-label-b">
-          <span class="hero-label-tag">＊呱＊</span>
           <span class="hero-label-name">不累不累丸</span>
           <a class="hero-label-link" href="pill.html">看商品 <span class="hover-arrow ha-right" aria-hidden="true">→</span></a>
         </div>
@@ -92,7 +110,7 @@
     <footer class="site-footer">
       <div class="site-footer-text">
         <p class="site-footer-title">FROGet to self-care</p>
-        <p class="site-footer-sub">designer survival guide　｜　假文假文假文</p>
+        <p class="site-footer-sub">designer survival guide　｜　選你所呱</p>
       </div>
       <a class="site-footer-home" href="index.html" aria-label="回首頁">
         <img class="icon-default" src="img/home-button-default.svg" alt="" />
@@ -100,8 +118,51 @@
       </a>
     </footer>
 
+    <!-- 背景大字調整表：網址後面加 #tune 才會出現 -->
+    <script>
+    (function () {
+      if (location.hash !== '#tune') return;
+      var hero = document.getElementById('store-hero'); if (!hero) return;
+      var cs = getComputedStyle(hero), cur = function (k, d) { var v = parseFloat(cs.getPropertyValue('--' + k)); return isNaN(v) ? d : v; };
+      var F = [
+        ['bgt-w', '大小（寬）', 30, 140, 1, '%', cur('bgt-w', 97)],
+        ['bgt-max', '最寬', 600, 2600, 10, 'px', cur('bgt-max', 1500)],
+        ['bgt-x', '左右位置', 0, 100, 1, '%', cur('bgt-x', 50)],
+        ['bgt-y', '上下位置', 0, 100, 1, '%', cur('bgt-y', 45)],
+        ['bgt-op', '深淺', 0, 1, 0.01, '', cur('bgt-op', 1)],
+        ['bgt-blur', '模糊', 0, 20, 0.5, 'px', cur('bgt-blur', 0)],
+        ['refr', '泡泡折射強度', 0, 0.1, 0.002, '', 0.012]
+      ];
+      var box = document.createElement('div');
+      box.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;width:280px;padding:16px 18px;background:#fff;border:1px solid #2b2b2b;border-radius:16px;font:13px/1.4 sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.12)';
+      box.innerHTML = '<b style="display:block;margin-bottom:8px">背景大字調整表</b>';
+      var out = document.createElement('textarea');
+      out.readOnly = true; out.style.cssText = 'width:100%;height:110px;margin-top:8px;font:12px monospace;border:1px solid #ccc;border-radius:8px;padding:6px';
+      var vals = {};
+      function dump() { out.value = F.map(function (f) { return '--' + f[0] + ': ' + vals[f[0]] + ';'; }).join('\n'); }
+      F.forEach(function (f) {
+        var row = document.createElement('label'); row.style.cssText = 'display:block;margin:6px 0';
+        var val = document.createElement('span'); val.style.cssText = 'float:right;color:#666';
+        var r = document.createElement('input'); r.type = 'range'; r.min = f[2]; r.max = f[3]; r.step = f[4]; r.value = f[6]; r.style.width = '100%';
+        function set() {
+          var v = r.value + f[5]; vals[f[0]] = v; val.textContent = v;
+          if (f[0] === 'refr') { var B = window.__storeHeroBg; if (B) B.refr.k.value = +r.value; }
+          else hero.style.setProperty('--' + f[0], v);
+          var B2 = window.__storeHeroBg; if (B2) B2.refresh();   // 3D 裡的折射字跟著對位置
+          dump();
+        }
+        r.addEventListener('input', set);
+        row.append(f[1], val, r); box.appendChild(row); set();
+      });
+      var hint = document.createElement('div'); hint.style.cssText = 'margin-top:8px;color:#666'; hint.textContent = '拉好後，把下面的數值複製貼給我：';
+      var copy = document.createElement('button'); copy.textContent = '複製數值'; copy.style.cssText = 'margin-top:8px;padding:6px 14px;border:1px solid #2b2b2b;border-radius:999px;background:#c8fa6e;cursor:pointer';
+      copy.onclick = function () { out.select(); try { navigator.clipboard.writeText(out.value); copy.textContent = '已複製 ✓'; } catch (e) { document.execCommand('copy'); } setTimeout(function () { copy.textContent = '複製數值'; }, 1500); };
+      box.append(hint, out, copy); document.body.appendChild(box);
+      setTimeout(function () { F.forEach(function () {}); var B = window.__storeHeroBg; if (B) { B.refr.k.value = parseFloat(vals.refr); B.refresh(); } }, 1500);   // 3D 載好後再同步一次
+    })();
+    </script>
     <script src="js/frogSound.js"></script>
-    <script type="module" src="js/store.js"></script>
+    <script type="module" src="js/store.js?v=1203e"></script>
       <script src="js/navDrop.js"></script>
-</body>
+  </body>
 </html>

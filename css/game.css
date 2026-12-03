@@ -954,6 +954,19 @@
   letter-spacing: var(--ls-body);
   container-type: inline-size;
 }
+/* 右邊色塊跟著這一局的階段：1–2 萊姆綠、3 粉紅、4 泡泡（萊姆綠＋水藍＋粉紅的彩虹光暈） */
+.g-result[data-stage="3"] .r-side { background: var(--pink-tag); }
+.g-result[data-stage="4"] .r-side {
+  background:
+    radial-gradient(110% 75% at 0% 0%, rgba(200, 250, 110, 0.95), transparent 70%),
+    radial-gradient(90% 60% at 100% 45%, rgba(0, 218, 255, 0.42), transparent 70%),
+    radial-gradient(110% 75% at 30% 100%, rgba(255, 186, 209, 0.95), transparent 70%),
+    #f4f7ff;
+}
+.g-result .r-side { position: relative; }
+.r-side > .r-bubble { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.r-side > :not(.r-bubble) { position: relative; z-index: 1; }   /* 字和按鈕疊在 3D 泡泡膜上面 */
+.r-actions #againBtn:not(:hover):not(:focus-visible) { color: var(--white); }   /* 再玩一次：黑底白字 */
 .r-title { margin: 0; font-size: var(--fs-14); font-weight: 400; line-height: 1.5; letter-spacing: var(--ls-body); }
 .r-score {
   margin: 8px 0 20px;

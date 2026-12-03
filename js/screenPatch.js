@@ -12,7 +12,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { makeFourLayerPatch } from "./patch.js";
+import { makeFourLayerPatch } from "./patch.js?v=20261202a";
 
 export function createScreenPatch(opt = {}) {
   // ---------- 可調參數 ----------
@@ -22,6 +22,8 @@ export function createScreenPatch(opt = {}) {
     trayRight: 28, // 貼布盒整組（袋子＋膠囊）距離畫面右邊（像素）
     trayBottom: 24, // 貼布盒整組距離畫面下緣（像素）
     badgeGap: 8, // 袋子與下方膠囊的間距（像素）
+    avoid: ".site-footer-home", // 捲到最下面時，貼布盒停在這個按鈕上面（不重疊）
+    avoidGap: 24, // 停在按鈕上面時，跟按鈕的距離（像素）
     waveColor: "200, 250, 110", // 發光顏色 #c8fa6e（R, G, B）
     waveTime: 1100, // 光波擴散時間（毫秒）
     waveRadius: 200, // 光波最大半徑（像素，從貼布中心算）
@@ -162,7 +164,7 @@ export function createScreenPatch(opt = {}) {
         P.trayRight -
         pouchBox.max.x * pouchPx, // 袋子右邊緣對齊 trayRight
       document.documentElement.clientHeight -
-        P.trayBottom -
+        trayB -
         badge.offsetHeight -
         P.badgeGap +
         pouchBox.min.y * pouchPx,
@@ -614,7 +616,24 @@ export function createScreenPatch(opt = {}) {
     tmpC = new THREE.Color(); // 凸起發光色 #c8fa6e
   const clock = new THREE.Clock();
   let time = 0;
+  // 貼布盒的下緣：平常離畫面下緣 trayBottom；捲到最下面、回首頁按鈕出現時，整組往上推，停在按鈕上面 avoidGap
+  let trayB = P.trayBottom;
+  function liftTray() {
+    const el = P.avoid && document.querySelector(P.avoid);
+    const ch = document.documentElement.clientHeight;
+    let b = P.trayBottom;
+    if (el) {
+      const r = el.getBoundingClientRect();
+      if (r.height && r.top < ch) b = Math.max(b, Math.round(ch - r.top + P.avoidGap));
+    }
+    if (b !== trayB) {
+      trayB = b;
+      badge.style.bottom = b + "px";
+      dirty = true;
+    }
+  }
   function update(dt) {
+    liftTray();
     let busy = !!drag;
     // 包裝袋：出現時由小彈到原本大小，平常輕輕晃
     if (pouchReady) {

@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { makeFourLayerPatch } from './patch.js';
+import { makeFourLayerPatch } from './patch.js?v=20261202a';
 
 // ---------- 時間軸（故事時間，秒，取自說明檔「規格二」）----------
 const S = {
@@ -36,7 +36,14 @@ const GAP = 0.045; // 分解後各層間距
 const ss = (v) => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); };
 const span = (t, [a, b]) => (t - a) / (b - a); // 0~1
 const env = (t, [a, b], fin = 0.35, fout = 0.4) => ss((t - a) / fin) * (1 - ss((t - (b - fout)) / fout)); // 淡入淡出包絡
-const CYAN = '#5fd8f0', WHITE = '#ffffff', LIME = '#d2f981', PALE = '#eefbd2';
+// 背景改白色後物件太淡，整體加深：線條、分子、能量光束的顏色（原本 #5fd8f0 / #ffffff / #d2f981 / #eefbd2）
+const CYAN = '#1fb2d8', WHITE = '#8ad8ec', LIME = '#a6dc3c', PALE = '#d2ef9a';
+// 貼布各層加深：顏色（白層改成淡灰藍、綠層更綠、電路層帶藍）與不透明度
+const DEEPEN = {
+  whiteColor: '#d3dee5', bottomColor: '#9fb6c4', bottomOpacity: 0.92, absorbLine: ['#0f8fb8', '#5cc6e2'],   // 01 吸收層（底層）與它的吸收線再加深
+  greenColor: '#a3dc3e', blueTint: '#bfe3f2',
+  opacity: { white: 0.8, green: 0.72, bump: 0.95, blue: 0.92 },
+};
 
 export function createLayersFx(container, options = {}) {
   const P = { mouseTilt: true, ...options }; // mouseTilt：滑鼠移動時貼布微微傾斜
@@ -75,7 +82,11 @@ export function createLayersFx(container, options = {}) {
   const whiteBottom = patch.materials.white.clone();
   Lyr.w2.children[0].material = whiteBottom;
   // 各層材質的原始不透明度（淡化時以此為基準）
-  const BASE_OPACITY = { white: 0.58, green: 0.5, bump: 0.85, blue: 0.8 };
+  const BASE_OPACITY = { ...DEEPEN.opacity };
+  patch.materials.white.color.set(DEEPEN.whiteColor);
+  whiteBottom.color.set(DEEPEN.bottomColor);
+  patch.materials.green.color.set(DEEPEN.greenColor);
+  patch.materials.blue.color.set(DEEPEN.blueTint);
 
   // ---------- 鏡頭推近設定 ----------
   const FOCUS = {
@@ -143,16 +154,16 @@ export function createLayersFx(container, options = {}) {
     const curve = new THREE.CubicBezierCurve3(
       new THREE.Vector3(sx, sy, -0.2), new THREE.Vector3(sx * 0.9, sy * 0.9, -0.09),
       new THREE.Vector3(ex, ey, -0.07), new THREE.Vector3(ex, ey, -0.006));
-    const mat = flowMat(CYAN, WHITE, 0.9, 0.65, 2.5);
+    const mat = flowMat(DEEPEN.absorbLine[0], DEEPEN.absorbLine[1], 0.9, 0.65, 2.5);
     absorb.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 0.0016, 8), mat)); // 只用線，不加箭頭
     arrows.push({ mat, delay: (i % 4) * 0.12 });
   }
 
   // ---------- 2 疼痛搜集：F 粒子 ----------
   const fTex = spriteTex((x) => {
-    x.fillStyle = '#ffffff'; x.strokeStyle = '#5fd8f0'; x.lineWidth = 8;
+    x.fillStyle = '#ffffff'; x.strokeStyle = CYAN; x.lineWidth = 8;
     x.beginPath(); x.arc(64, 64, 54, 0, Math.PI * 2); x.fill(); x.stroke();
-    x.fillStyle = '#5fd8f0'; x.font = '500 70px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = CYAN; x.font = '500 70px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText('F', 64, 68);
   });
   const collect = new THREE.Group();
@@ -172,7 +183,7 @@ export function createLayersFx(container, options = {}) {
   // ---------- 3 射線轉換：兩組分子＋中間電光 ----------
   const convert = new THREE.Group();
   patch.group.add(convert);
-  const OUTLINE = new THREE.MeshBasicMaterial({ color: '#5fd8f0', side: THREE.BackSide });
+  const OUTLINE = new THREE.MeshBasicMaterial({ color: CYAN, side: THREE.BackSide });
   function molecule(colors) {
     const m = new THREE.Group();
     const pts = [new THREE.Vector3(-0.011, 0, 0), new THREE.Vector3(0, 0.008, 0.004), new THREE.Vector3(0.011, -0.002, 0)];
@@ -193,32 +204,67 @@ export function createLayersFx(container, options = {}) {
     m.userData.ends = pts;
     return m;
   }
-  const molA = molecule([LIME, PALE, LIME]), molB = molecule([PALE, LIME, PALE]);
-  molA.position.set(-0.058, 0.012, 0); molB.position.set(0.058, -0.008, 0);
-  molA.scale.setScalar(1.7); molB.scale.setScalar(1.7);
-  convert.add(molA, molB);
+  // 分子（雷電圓圈）：縮小、數量變多。每一組兩顆分子，中間一道閃電
+  const MOL = {
+    scale: 0.9,   // 分子大小（原本 1.7）
+    zap: 0.55,    // 閃電左右抖動幅度（跟著分子縮小）
+    pairs: [      // 每組 [左分子 x,y]、[右分子 x,y]
+      [[-0.052, 0.002], [0.048, -0.01]],
+      [[-0.038, 0.05], [0.04, 0.042]],
+      [[-0.042, -0.048], [0.036, -0.056]],
+    ],
+  };
+  const molPairs = MOL.pairs.map(([pa, pb], i) => {
+    const A = molecule(i % 2 ? [PALE, LIME, PALE] : [LIME, PALE, LIME]);
+    const B = molecule(i % 2 ? [LIME, PALE, LIME] : [PALE, LIME, PALE]);
+    A.position.set(pa[0], pa[1], 0); B.position.set(pb[0], pb[1], 0);
+    A.scale.setScalar(MOL.scale); B.scale.setScalar(MOL.scale);
+    convert.add(A, B);
+    return { A, B, ph: i * 1.7, bolt: null };
+  });
   // 分子用到的材質改成可半透明，淡化時使用
   const molMats = new Set();
-  [molA, molB].forEach((m) => m.traverse((o) => { if (o.material) molMats.add(o.material); }));
+  molPairs.forEach(({ A, B }) => [A, B].forEach((m) => m.traverse((o) => { if (o.material) molMats.add(o.material); })));
   molMats.forEach((mat) => { mat.transparent = true; });
-  const boltMat = flat('#5fd8f0');
-  let bolt = null, boltTimer = -1;
-  // 重新產生一道隨機折線的閃電
-  function rebuildBolt() {
-    if (bolt) { convert.remove(bolt); bolt.geometry.dispose(); }
-    const a = molA.localToWorld(molA.userData.ends[2].clone()), b = molB.localToWorld(molB.userData.ends[0].clone());
-    convert.worldToLocal(a); convert.worldToLocal(b);
+  const boltMat = flat(CYAN);
+  let boltTimer = -1, boltGap = 0.16;
+  let bolts = [];
+  const allMols = molPairs.flatMap(({ A, B }) => [A, B]);
+  // 一道隨機折線閃電（a→b），fork=true 時從中段再岔出一小段
+  function zap(a, b, r, fork) {
     const pts = [a];
-    const n = 13, side = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3(0, 0, 1)).normalize();
+    const n = 11, side = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3(0, 0, 1)).normalize();
     for (let i = 1; i < n; i++) {
       const p = a.clone().lerp(b, i / n);
-      p.addScaledVector(side, (i % 2 ? 1 : -1) * (0.006 + Math.random() * 0.008));
-      p.z += (Math.random() - 0.5) * 0.004;
+      p.addScaledVector(side, (Math.random() - 0.5) * 2 * (0.004 + Math.random() * 0.008) * MOL.zap);
+      p.z += (Math.random() - 0.5) * 0.008 * MOL.zap;
       pts.push(p);
     }
     pts.push(b);
-    bolt = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.05), 90, 0.0009, 6), boltMat);
-    convert.add(bolt);
+    const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.05), 70, r, 6), boltMat);
+    convert.add(m); bolts.push(m);
+    if (fork) {
+      const from = pts[3 + Math.floor(Math.random() * (n - 6))];
+      const end = from.clone().addScaledVector(side, (Math.random() < 0.5 ? -1 : 1) * 0.014).add(new THREE.Vector3((Math.random() - 0.5) * 0.012, (Math.random() - 0.5) * 0.012, 0));
+      zap(from, end, r * 0.7, false);
+    }
+  }
+  const molEnd = (m, k) => { const v = m.localToWorld(m.userData.ends[k].clone()); return convert.worldToLocal(v); };
+  // 每次重畫：左右分子隨機配對（線會交叉），再加幾道任意兩顆之間的閃電，粗細、分岔都隨機
+  function rebuildBolt() {
+    bolts.forEach((m) => { convert.remove(m); m.geometry.dispose(); });
+    bolts = [];
+    const Bs = molPairs.map((p) => p.B).sort(() => Math.random() - 0.5);
+    molPairs.forEach((pr, i) => {
+      if (Math.random() < 0.15) return; // 偶爾少一道，比較有閃爍感
+      zap(molEnd(pr.A, 2), molEnd(Bs[i], 0), 0.0006 + Math.random() * 0.0005, Math.random() < 0.5);
+    });
+    const extra = 1 + Math.floor(Math.random() * 2);
+    for (let k = 0; k < extra; k++) {
+      const a = allMols[Math.floor(Math.random() * allMols.length)];
+      let b = a; while (b === a) b = allMols[Math.floor(Math.random() * allMols.length)];
+      zap(molEnd(a, Math.floor(Math.random() * 3)), molEnd(b, Math.floor(Math.random() * 3)), 0.0005 + Math.random() * 0.0004, Math.random() < 0.3);
+    }
   }
 
   // ---------- 5 定向發射：四條分岔線匯成光柱 ----------
@@ -248,7 +294,7 @@ export function createLayersFx(container, options = {}) {
   // dim：五個區域各自的不透明度倍率（推近某區時其他區淡化）
   function apply(t, clock, fk = 0, dim = [1, 1, 1, 1, 1, 1]) {
     // 各層材質依區域淡化：1 底層、3 藍層、4 綠層與凸點、5 外層
-    whiteBottom.opacity = BASE_OPACITY.white * dim[1];
+    whiteBottom.opacity = DEEPEN.bottomOpacity * dim[1];
     patch.materials.blue.opacity = BASE_OPACITY.blue * dim[3];
     patch.materials.green.opacity = BASE_OPACITY.green * dim[4];
     patch.materials.bump.opacity = BASE_OPACITY.bump * dim[4];
@@ -292,10 +338,12 @@ export function createLayersFx(container, options = {}) {
     convert.visible = kv > 0.001;
     convert.position.z = (zB + Lyr.g.position.z) / 2;
     convert.scale.setScalar(Math.max(0.001, ss(kv * 1.4)));
-    molA.rotation.set(clock * 0.9, clock * 0.6, 0);
-    molB.rotation.set(-clock * 0.7, clock * 0.8, 0.5);
+    molPairs.forEach(({ A, B, ph }) => {
+      A.rotation.set(clock * 0.9 + ph, clock * 0.6, 0);
+      B.rotation.set(-clock * 0.7 - ph, clock * 0.8, 0.5);
+    });
     convert.rotation.z = clock * 0.9;
-    if (convert.visible && (bolt === null || clock - boltTimer > 0.16)) { boltTimer = clock; rebuildBolt(); }
+    if (convert.visible && (boltTimer < 0 || clock - boltTimer > boltGap)) { boltTimer = clock; boltGap = 0.08 + Math.random() * 0.14; rebuildBolt(); }
     const boltOn = (span(t, S.convert) > 0.2 && span(t, S.convert) < 0.92) || fk > 0.5;
     boltMat.opacity = boltOn ? kv * dim[3] : 0;
 

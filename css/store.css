@@ -1,4 +1,4 @@
-/* ===== 商店頁（store.html）專用樣式 =====
+/* ===== 商店頁（shop.html）專用樣式 =====
    共用變數與導覽列在 style.css；膠囊按鈕、頁尾在 shop.css */
 
 /* ===== 主視覺：3D 細胞分裂 ===== */
@@ -10,6 +10,35 @@
   min-height: 520px;
   overflow: hidden;
   background: var(--white);
+}
+
+/* 背景大字「FROGet / PRODUCTS」（宙黑體 400、字寬 120 排好的圖，兩行各自置中）：墊在青蛙泡泡後面（畫布在它上面） */
+/* 背景大字的數值集中在這裡 */
+.store-hero {
+  /* 大字在第一屏（導覽列以下）上下左右置中；左右至少留 64px，上下至少留 --bgt-pad-y，
+     圖用 contain 縮放：寬的畫面由高度決定大小、窄的畫面由寬度決定 */
+  --bgt-gutter: 64px;  /* 左右邊距（手機 20px，見下方） */
+  --bgt-pad-y: 40px;   /* 上下最少留白 */
+  --bgt-ratio: 0.32;   /* 大字圖的高／寬（img/store-hero-bg-products.png 2400×768） */
+  --bgt-op: 1;         /* 深淺（1＝全黑，越小越淡） */
+  --bgt-blur: 0px;     /* 模糊 */
+  --lbl-gap: 24px;     /* 大字到下面商品名稱的距離 */
+}
+@media (max-width: 768px) {
+  .store-hero { --bgt-gutter: 20px; --bgt-pad-y: 20px; }
+}
+.store-hero::before {
+  content: "";
+  position: absolute;
+  /* 位置大小由 storeHero.js 算好（大字＋下面的商品入口整組置中）；沒有 3D 時用下面的預設值 */
+  left: var(--bg-l, var(--bgt-gutter));
+  top: var(--bg-t, var(--bgt-pad-y));
+  width: var(--bg-w, calc(100% - 2 * var(--bgt-gutter)));
+  height: var(--bg-h, calc(100% - 2 * var(--bgt-pad-y)));
+  background: url("../img/store-hero-bg-products.png") center / contain no-repeat;
+  opacity: var(--bgt-op);
+  filter: blur(var(--bgt-blur));
+  pointer-events: none;
 }
 
 .store-hero-canvas {
@@ -40,10 +69,16 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  opacity: 0;
+  --lab: 0;     /* 淡入進度（js 設定） */
+  --laby: 16px; /* 往上浮的距離（js 設定） */
   pointer-events: none;
   text-align: center;
   white-space: nowrap;
+}
+/* 淡入、往上浮放在子元素上 */
+.hero-label > * {
+  opacity: var(--lab);
+  transform: translateY(var(--laby));
 }
 
 .hero-label-tag {

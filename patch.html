@@ -10,13 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&family=Post+No+Bills+Colombo&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500&family=Outfit:wght@300;400&family=Post+No+Bills+Colombo&display=swap"
       rel="stylesheet"
     />
-    <!-- 網站字型：宙黑體 ZevHeiTC-N（OFL 授權，檔案在 fonts/） -->
-    <link rel="stylesheet" href="css/zevheitc_n.css" />
-    <link rel="stylesheet" href="css/style.css" />
-    <link rel="stylesheet" href="css/shop.css" />
+    <link rel="stylesheet" href="css/style.css?v=20261202a" />
+    <link rel="stylesheet" href="css/shop.css?v=20261203h" />
     <!-- three.js 路徑（3D 動畫模組使用） -->
     <script type="importmap">
       {
@@ -26,19 +24,64 @@
         }
       }
     </script>
+  <script>
+  /* 每次進到這頁都從最上面開始，第一頁的動畫才會自己從頭跑。
+     瀏覽器（或嵌入的預覽視窗）會在載入後、甚至過好幾秒才把頁面捲回上次的位置（例如上一頁的最下面）；
+     在你自己動手捲動、或開場動畫播完自動往下捲之前，任何不是你捲的捲動都會被拉回最上面。 */
+  (function () {
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    var top = function () { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); };   // instant：頁面有平滑捲動，要直接跳回去
+    top();
+    var holding = true;
+    function release() { holding = false; window.removeEventListener('scroll', hold); }
+    window.__releaseTopHold = release;   // 開場動畫要自動往下捲時呼叫
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (t) {
+      window.addEventListener(t, release, { passive: true, capture: true, once: true });
+    });
+    function hold() { if (holding && window.scrollY > 0) top(); }
+    window.addEventListener('scroll', hold, { passive: true });
+    window.addEventListener('load', hold);
+    window.addEventListener('pageshow', function (e) { if (e.persisted) { holding = true; window.addEventListener('scroll', hold, { passive: true }); top(); } });
+    setTimeout(release, 20000);   // 保險：20 秒後一定放開
+  })();
+</script>
+<script>
+  /* 離開這頁時馬上釋放所有 3D 畫面（WebGL）。瀏覽器同時能開的 3D 畫面有上限，
+     舊頁面的還沒釋放、新頁面又開了好幾個，最先開的那個（開場動畫）就會被瀏覽器關掉，變成一片空白。 */
+  window.addEventListener('pagehide', function () {
+    document.querySelectorAll('canvas').forEach(function (c) {
+      try {
+        var gl = c.__gl || null;
+        if (!gl) return;
+        var ext = gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext();
+      } catch (e) {}
+    });
+  });
+  // 按「上一頁」回到這頁時（瀏覽器直接拿快取的舊畫面），3D 已經釋放了，重新載入一次
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+  // 記下每個畫布的 3D 內容，離開時才找得到（不改變任何畫面行為）
+  (function () {
+    var orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type) {
+      var ctx = orig.apply(this, arguments);
+      if (ctx && /webgl/.test(type)) this.__gl = ctx;
+      return ctx;
+    };
+  })();
+</script>
+    <link rel="stylesheet" href="css/zevheitc_n.css" />
     <link rel="stylesheet" href="css/navDrop.css" />
-</head>
+  </head>
   <body class="shop-page">
     <!-- 導覽列（與首頁相同）；這頁是青蛙貼布的產品頁，「商店」連到商店頁 store.html -->
     <header class="nav">
       <a class="logo" href="index.html">
         <span class="logo-line1"><span class="logo-name">FROGet</span></span>
       </a>
-      <nav class="menu">
+      <nav class="menu" aria-label="主選單">
         <a href="about.html">關於我們</a>
-        <a href="store.html">商店</a>
+        <a href="store.html" aria-current="page">商店</a>
         <a href="game.html">解壓遊戲</a>
-        <!-- 詳細資訊：滑鼠移上去（手機點一下）出現下拉選單（js/navDrop.js） -->
         <div class="nav-drop">
           <button class="nav-drop-btn" type="button" aria-haspopup="true" aria-expanded="false">
             詳細資訊
@@ -49,50 +92,30 @@
             <a href="arm-detail.html">手臂</a>
           </div>
         </div>
-        <a class="cart-button" href="#"
-          >購物車 (<span id="cart-count">0</span>)</a
-        >
+        <a href="pill.html">不累不累丸</a>
+        <a class="cart-button" href="cart.html">購物車 (<span id="cart-count">0</span>)</a>
       </nav>
     </header>
 
     <main>
-      <!-- 00 商店首頁：welcome -->
-      <section class="shop-section shop-welcome" id="welcome">
-        <img class="welcome-bg" src="img/shop-eye-closeup.png" alt="" />
-        <div class="welcome-overlay"></div>
-        <h1 class="welcome-title">welcome</h1>
-      </section>
+      <h1 class="visually-hidden" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">青蛙貼布</h1>
 
-      <!-- 01 貼布飛入：區塊加長，內層固定在畫面上，3D 動畫跟著捲動進度播放 -->
-      <section class="shop-section shop-flyin" id="flyin">
-        <div class="flyin-sticky">
-          <div class="flyin-canvas" id="flyin-canvas"></div>
-        </div>
-      </section>
+      <!-- 01 貼布飛入：已併進 02（袋子直接飛到左邊商品圖的位置再撕開、抽出貼布），原本的 01 區塊拿掉 -->
 
-      <!-- 02 開場：商品介紹（3D 袋子停在左欄商品圖位置緩慢擺動；右欄文字滑入） -->
+      <!-- 02 開場：袋子從右下角飛進左欄商品圖位置 → 撕開 → 抽出貼布、分成左右兩片 → 右欄文字滑入 -->
       <section class="shop-section shop-intro" id="intro">
         <div class="intro-inner">
-          <div class="intro-visual">
-            <img
-              class="intro-img"
-              id="intro-img"
-              src="img/shop-pouch-front.png"
-              alt="青蛙貼布包裝正面"
-            />
+          <!-- 商品框：只當 3D 袋子＋貼布的定位框（不放平面圖當替身） -->
+          <div class="intro-visual" role="img" aria-label="青蛙貼布包裝袋，旁邊直立著一片四層貼布">
+            <div class="intro-img" id="intro-img"></div>
           </div>
           <div class="intro-text">
             <span class="shop-badge intro-reveal">NEW｜新品上市</span>
             <h2 class="intro-title intro-reveal">青蛙貼布</h2>
             <p class="intro-sub intro-reveal">痛感轉移！立即有感</p>
             <div class="intro-desc intro-reveal">
-              <p>
-                全新研發 F-TRANSFER 超能痛覺轉移貼，搭載獨家五層式 F
-                粒子能量轉換系統。透過深層吸收、疼痛搜集、射線轉換、能量匯集及定向發射五大程序，實現完整的痛覺轉移循環。
-              </p>
-              <p>
-                本產品突破傳統貼布思維，不再侷限於單純舒緩，而是將疼痛視為可回收、可轉換、可輸出的珍貴資源。
-              </p>
+              <p>全新 F-TRANSFER 痛覺轉移貼，五層 F&nbsp;粒子系統從吸收到發射，<span class="nw">一貼完成痛覺轉移。</span></p>
+              <p>疼痛不必再忍，它是可以<span class="nw">回收、轉換、輸出的資源。</span></p>
             </div>
           </div>
         </div>
@@ -100,37 +123,19 @@
         <div class="intro-canvas" id="intro-canvas"></div>
       </section>
 
-      <!-- 03 運作原理：標題＋展示框（框內內容待定，先留白） -->
-      <section class="shop-section shop-how" id="how">
-        <div class="how-inner">
-          <h2 class="shop-heading how-title">貼上去，疼痛就不是你的了</h2>
-          <div class="how-stage" id="how-stage"></div>
-        </div>
-      </section>
-
-      <!-- 04 規格數字：四張卡從右側滑入 -->
+      <!-- 04 產品說明：四張卡從右側滑入 -->
       <section class="shop-section shop-specs" id="specs">
         <div class="specs-inner">
-          <h2 class="shop-heading specs-title">數字會說話</h2>
+          <h2 class="shop-heading specs-title">產品說明</h2>
           <div class="spec-row">
             <article class="spec-card">
               <div class="spec-number-row">
                 <span class="spec-number">0.3</span>
                 <span class="spec-unit">秒</span>
               </div>
-              <h3 class="spec-title">不用一眨眼，立即見效</h3>
+              <h3 class="spec-title spec-title-keys"><span class="spec-keys" aria-label="⌘+Z"><kbd class="spec-key">⌘</kbd><kbd class="spec-key">Z</kbd></span></h3>
               <p class="spec-body">
-                這是一段假文，示意這裡會放的說明內容與大概長度，正式文案之後再替換。
-              </p>
-            </article>
-            <article class="spec-card">
-              <div class="spec-number-row">
-                <span class="spec-number">30</span>
-                <span class="spec-unit">小時</span>
-              </div>
-              <h3 class="spec-title">長久忍耐、必大爆炸</h3>
-              <p class="spec-body">
-                這是一段假文，示意這裡會放的說明內容與大概長度，正式文案之後再替換。
+                就像你按 ⌘Z，身體退回還沒痛的上一步。撕開貼上，F 粒子 0.3 秒內就開始搜集疼痛訊號，比你按 ⌘Z 一步還快。
               </p>
             </article>
             <article class="spec-card">
@@ -138,9 +143,9 @@
                 <span class="spec-number">3</span>
                 <span class="spec-unit">公尺內生效</span>
               </div>
-              <h3 class="spec-title">三步之內、我最快</h3>
+              <h3 class="spec-title spec-title-keys"><span class="spec-keys" aria-label="⌘+⇧+Z"><kbd class="spec-key">⌘</kbd><kbd class="spec-key">⇧</kbd><kbd class="spec-key">Z</kbd></span></h3>
               <p class="spec-body">
-                這是一段假文，示意這裡會放的說明內容與大概長度，正式文案之後再替換。
+                痛不會消失，只是 ⌘⇧Z 換人慘一次。轉移出去的痛感會在 3 公尺內找到新主人，所以要先找好討厭的人坐哪。
               </p>
             </article>
             <article class="spec-card">
@@ -148,9 +153,19 @@
                 <span class="spec-number">3</span>
                 <span class="spec-unit">種痛苦</span>
               </div>
-              <h3 class="spec-title">痠痛・疼痛・爆炸痛</h3>
+              <h3 class="spec-title spec-title-keys"><span class="spec-keys" aria-label="⌘+A"><kbd class="spec-key">⌘</kbd><kbd class="spec-key">A</kbd></span></h3>
               <p class="spec-body">
-                這是一段假文，示意這裡會放的說明內容與大概長度，正式文案之後再替換。
+                不用一個一個點，貼布如 ⌘A 一次全包：肩頸的痠、手腕的疼，還有聽到「內心崩潰」時的爆炸內耗，三種一起收，一片搞定。
+              </p>
+            </article>
+            <article class="spec-card">
+              <div class="spec-number-row">
+                <span class="spec-number">30</span>
+                <span class="spec-unit">小時</span>
+              </div>
+              <h3 class="spec-title spec-title-keys"><span class="spec-keys" aria-label="⌘+S"><kbd class="spec-key">⌘</kbd><kbd class="spec-key">S</kbd></span></h3>
+              <p class="spec-body">
+                一片撐滿 30 小時，如 ⌘S 整天的痠痛一筆一筆存進去。存到極限就集中爆破，讓身體順起來。
               </p>
             </article>
           </div>
@@ -163,9 +178,7 @@
         <div class="layers-sticky">
           <div class="layers-canvas" id="layers-canvas"></div>
           <div class="layers-inner">
-            <h2 class="shop-heading layers-title">
-              四層構造，由下往上把痛送走
-            </h2>
+            <h2 class="shop-heading layers-title">四層構造　把痛送走</h2>
             <div class="layer-labels">
               <div class="layer-label is-left" data-stage="5">
                 <div class="layer-box">
@@ -225,10 +238,8 @@
           </div>
           <div class="buy-info">
             <h2 class="buy-title">青蛙貼布｜一盒 10 片</h2>
-            <p class="buy-price">NT$ 999</p>
-            <p class="buy-desc">
-              這是一段假文，示意這裡會放的說明內容與大概長度，正式文案之後再替換。這是一段假文，示意這裡會放的說明內容與大概長度，正式文案之後再替換。
-            </p>
+            <p class="buy-price"><span class="buy-cur">NT$</span>999</p>
+            <p class="buy-desc">一盒 10 片，痠了就貼、痛了就轉。輕薄透氣不黏膩，肩頸、手腕貼上去都看不出來，讓你安心把設計做完。</p>
             <p class="buy-label" id="qty-label">數量</p>
             <div class="qty-stepper" role="group" aria-labelledby="qty-label">
               <button
@@ -271,11 +282,23 @@
       </section>
     </main>
 
+    <!-- 滑到底：回商店／看另一個商品 -->
+    <nav class="back-band" aria-label="繼續逛逛">
+      <div>
+        <p class="back-band-kicker">KEEP BROWSING</p>
+        <p class="back-band-title">逛完了？回商店看看其他照顧自己的方法</p>
+      </div>
+      <div class="back-band-actions">
+        <a class="pill-button pill-primary to-store" href="store.html"><span class="arr">←</span>回商店</a>
+        <a class="pill-button pill-secondary to-other" href="pill.html">看不累不累丸<span class="arr">→</span></a>
+      </div>
+    </nav>
+
     <!-- 頁尾 -->
     <footer class="site-footer">
       <div class="site-footer-text">
         <p class="site-footer-title">FROGet to self-care</p>
-        <p class="site-footer-sub">designer survival guide　｜　假文假文假文</p>
+        <p class="site-footer-sub">designer survival guide　｜　貼掉你的煩惱</p>
       </div>
       <a class="site-footer-home" href="index.html" aria-label="回首頁">
         <img class="icon-default" src="img/home-button-default.svg" alt="" />
@@ -283,7 +306,8 @@
       </a>
     </footer>
 
-    <script src="js/frogSound.js"></script>
-    <script type="module" src="js/shop.js"></script>
+    <script src="js/frogSound.js?v=20261202a"></script>
+    <script type="module" src="js/shop.js?v=20261203g"></script>
+      <script src="js/navDrop.js"></script>
   </body>
 </html>

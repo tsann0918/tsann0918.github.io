@@ -88,7 +88,7 @@ body.shop-page {
   height: 100vh;
   height: 100svh;
   overflow: hidden;
-  background: linear-gradient(to bottom, var(--white), var(--lime-500));
+  background: var(--white);   /* 全站背景統一白色 */
 }
 
 /* 3D 畫布容器：鋪滿固定的畫面 */
@@ -181,7 +181,7 @@ body.shop-page {
   min-height: 100svh;
   display: flex;
   align-items: center;
-  background: var(--shop-pink);
+  background: var(--white);   /* 全站背景統一白色（原本粉紅） */
 }
 
 /* 依設計稿比例排版（1728 寬：左留 290、右留 220、圖 511、間距 187、文字 520） */
@@ -216,27 +216,48 @@ body.shop-page {
 .intro-title {
   margin-top: 28px;
   font-size: var(--fs-64);
-  font-weight: 500;
-  line-height: var(--lh-tight);
-  letter-spacing: var(--ls-heading);
-  color: var(--lime-500);
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  color: var(--ink-900);
   white-space: nowrap;
 }
 
 .intro-sub {
+  margin-top: 10px;
   font-size: var(--fs-40);
-  letter-spacing: var(--ls-heading);
-  line-height: var(--lh-tight);
-  color: var(--lime-500);
+  font-weight: 300;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  color: var(--ink-900);
+  white-space: nowrap; /* 「痛感轉移！立即有感」保持一行 */
+}
+@media (max-width: 640px) {
+  .intro-sub {
+    font-size: min(var(--fs-40), 6.4vw); /* 手機縮小字級，一行放得下 */
+  }
 }
 
+/* 說明文字：跟不累不累丸頁同一組數值（19px、行高 1.55、段距 14px、最寬 620px；手機 0.8 倍） */
 .intro-desc {
-  margin-top: 22px;
-  max-width: 520px;
-  font-size: var(--fs-14);
-  line-height: var(--lh-body);
-  color: var(--white);
-  letter-spacing: var(--ls-body);
+  margin-top: 28px;
+  max-width: 620px;
+  font-size: 19px;
+  font-weight: 300;
+  line-height: 1.95;
+  color: var(--ink-900);
+  letter-spacing: 0.06em;
+}
+.intro-desc p {
+  text-wrap: balance; /* 每行長度平均，不會只剩幾個字掉到下一行 */
+}
+.intro-desc p + p {
+  margin-top: 0; /* 段落之間不額外加空白，所有行距一致 */
+}
+@media (max-width: 640px) {
+  .intro-desc {
+    font-size: calc(19px * 0.8);
+  }
 }
 
 /* 3D 畫布：鋪滿區塊、不擋點擊，對齊商品圖之前先隱藏 */
@@ -268,24 +289,33 @@ body.shop-page {
   visibility: hidden;
 }
 
-/* 右欄文字：由右往左滑入並淡入（延遲由 JS 依序設定） */
+/* 右欄文字進場（跟不累不累丸頁同一套）：NEW 標籤從小轉著彈開，標題／副標／說明由下往上浮起、從模糊變清楚
+   依序間隔 0.12 秒（延遲由 JS 設定） */
 .intro-reveal {
   transition:
-    opacity 0.6s ease-out,
-    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.7s ease-out,
+    transform 0.9s cubic-bezier(0.2, 1.3, 0.4, 1),
+    filter 0.7s ease-out;
 }
 
 .shop-intro.is-3d .intro-reveal:not(.is-revealed) {
   opacity: 0;
-  transform: translateX(40px);
+  transform: translateY(48px);
+  filter: blur(8px);
+}
+
+.shop-intro.is-3d .shop-badge.intro-reveal:not(.is-revealed) {
+  transform: scale(0.4) rotate(-8deg);
+  filter: none;
 }
 
 /* ===== 區塊大標題（03、04、05 共用：40px Medium、字距 0.8px） ===== */
 .shop-heading {
-  font-size: clamp(var(--fs-28), 2.31vw, var(--fs-40));
-  font-weight: 500;
+  /* 所有區塊小標統一：28px 細體、字距拉開（跟「四層構造　把痛送走」一樣） */
+  font-size: var(--fs-28);
+  font-weight: 400; /* 跟細項小標同粗細 */
   line-height: var(--lh-tight);
-  letter-spacing: var(--ls-heading);
+  letter-spacing: 0.08em;
 }
 
 /* ===== 03 運作原理 ===== */
@@ -294,11 +324,11 @@ body.shop-page {
   background: linear-gradient(to bottom, var(--shop-pink), var(--gray-100));
 }
 
-/* 左右各留 176（1728 寬的 10.19%） */
+/* 左右各留 176（1728 寬的 var(--gutter)） */
 .how-inner {
   max-width: 1728px;
   margin: 0 auto;
-  padding: 140px 10.19% 197px;
+  padding: 140px var(--gutter) 197px;
 }
 
 .how-title {
@@ -325,11 +355,11 @@ body.shop-page {
 .specs-inner {
   max-width: 1728px;
   margin: 0 auto;
-  padding: 130px 10.19% 200px;
+  padding: 130px var(--gutter) 200px;
 }
 
 .specs-title {
-  color: var(--shop-pink-title);
+  color: var(--ink-900);
 }
 
 /* 四張卡：每張 326 寬、間距 24 */
@@ -345,10 +375,11 @@ body.shop-page {
   padding: 32px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--spec-gap, 16px);
   border: 1px solid var(--ink-line);
   border-radius: var(--radius-lg);
   background: var(--white);
+  container-type: inline-size; /* 讓標題字級跟著卡片寬度縮放 */
 }
 
 /* 大數字＋單位，底線對齊 */
@@ -361,32 +392,86 @@ body.shop-page {
 }
 
 .spec-number {
-  font-size: clamp(var(--fs-40), 3.7vw, var(--fs-64));
+  /* 字級與不累不累丸頁「產品說明」統一：大螢幕 65、往下等比例縮（平板以下固定 52） */
+  font-size: calc(clamp(38px, 5.6vw, 65px) * var(--spec-num-k, 1));
   font-weight: 500;
   line-height: var(--lh-tight);
   color: var(--lime-500);
   -webkit-text-stroke: 1px var(--ink-line); /* 1px 文字邊框 */
 }
 
+.spec-title-keys {
+  /* 小標換成快捷鍵：鍵帽＋功能名稱 */
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.spec-fn {
+  color: var(--ink-900);
+}
+.spec-keys {
+  /* 快捷鍵鍵帽：萊姆綠、黑框、底下一條陰影像實體按鍵；大小跟著卡片寬度縮（三個鍵也放得下） */
+  display: inline-flex;
+  gap: 0.18em;
+  font-size: calc(var(--spec-key-k, 2) * 1em); /* 小標只剩快捷鍵：鍵帽放大 */
+}
+.spec-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.35em;
+  height: 1.35em;
+  padding: 0 0.22em;
+  border: 1px solid var(--ink-line);
+  border-radius: 0.28em;
+  background: var(--lime-500);
+  box-shadow: 0 0.1em 0 var(--ink-line);
+  font-family: inherit;
+  font-size: 1em;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ink-900);
+}
+
 .spec-unit {
-  font-size: var(--fs-20);
+  font-size: calc(clamp(var(--fs-20), 1.9vw, var(--fs-28)) * var(--spec-unit-k, 1)); /* 與不累不累丸頁統一：20～28 */
   color: var(--ink-600);
   line-height: var(--lh-tight);
 }
 
 .spec-title {
-  font-size: var(--fs-20);
-  font-weight: 500;
+  /* 一定擠成一行：最長的標題 10 個字（含字距約 10.8 字寬），字級＝卡片內寬 ÷ 11，最大 28px */
+  font-size: min(var(--fs-28), calc(100cqw / 11));
+  white-space: nowrap;
+  font-weight: 400; /* 細項小標：與區塊小標同粗細 */
   line-height: var(--lh-snug);
   color: var(--ink-900);
-  letter-spacing: var(--ls-title);
+  letter-spacing: 0.08em;
 }
 
+.shop-specs {
+  /* 04 卡片小字的調整值：每行幾個字、行高、字距（字距以字寬的比例計） */
+  --spec-cpl: 17;
+  --spec-lh: 1.85;
+  --spec-ls: 0.04;
+  --spec-fs-k: 1.22; /* 小字大小倍率（卡片放不下時會自動縮回） */
+  --spec-num-k: 0.88; /* 大數字大小倍率 */
+  --spec-unit-k: 0.8; /* 單位（秒、小時…）大小倍率 */
+  --spec-key-k: 1.5; /* 鍵帽大小（小標字級的幾倍） */
+  --spec-gap: 16px; /* 卡片裡上下各塊的間距 */
+}
 .spec-body {
-  font-size: var(--fs-14);
-  line-height: var(--lh-body);
+  /* 每一行字數一樣多：左右對齊撐滿；任何字都可以換行，才不會因為標點被擠到下一行而讓某行少一個字 */
+  /* 字級維持 14～16（卡片太窄時才縮小），寬度剛好裝下「每行字數」個字 */
+  font-size: min(calc(clamp(var(--fs-14), 1.05vw, var(--fs-16)) * var(--spec-fs-k, 1)), calc(100cqw * 0.995 / (var(--spec-cpl) * (1 + var(--spec-ls)))));
+  width: calc(var(--spec-cpl) * (1 + var(--spec-ls)) * 1em);
+  max-width: 100%;
+  line-height: var(--spec-lh);
   color: var(--ink-600);
-  letter-spacing: var(--ls-body);
+  letter-spacing: calc(var(--spec-ls) * 1em);
+  text-align: justify;
+  text-justify: inter-character;
+  line-break: anywhere;
+  word-break: break-all;
 }
 
 /* 進場前：卡片在畫面右側外面（由 JS 加上 is-anim 才生效，沒有 JS 時直接顯示） */
@@ -471,7 +556,7 @@ body.shop-page {
   height: 100vh;
   height: 100svh;
   overflow: hidden;
-  background: linear-gradient(to bottom, var(--gray-100), var(--shop-pink));
+  background: var(--white);   /* 全站背景統一白色（原本灰→粉漸層） */
 }
 
 /* 3D 畫布鋪滿固定畫面，貼布在正中央 */
@@ -487,14 +572,21 @@ body.shop-page {
   height: 100%;
   max-width: 1728px;
   margin: 0 auto;
-  padding: 8vh 10.19% 5vh;
+  padding: 8vh var(--gutter) 5vh;
   display: flex;
   flex-direction: column;
   pointer-events: none;
 }
 
 .layers-title {
-  color: var(--shop-pink-title);
+  /* 移到左上角貼邊、字縮小成 28px，離 3D 動畫遠一點 */
+  position: absolute;
+  top: 5vh;
+  left: 40px;
+  font-size: var(--fs-28);
+  font-weight: 400; /* 跟細項小標同粗細 */
+  letter-spacing: 0.08em;
+  color: var(--ink-900);
 }
 
 /* 說明區：從標題下方 56px 開始放第一張卡
@@ -502,7 +594,7 @@ body.shop-page {
 .layer-labels {
   position: relative;
   flex: 1;
-  margin-top: 56px;
+  margin-top: 104px; /* 標題改成浮在左上角，補回原本標題的高度，卡片位置不變 */
   display: flex;
   flex-direction: column;
 }
@@ -563,10 +655,10 @@ body.shop-page {
 
 .layer-name {
   font-size: var(--fs-16);
-  font-weight: 500;
+  font-weight: 400; /* 細項小標：與區塊小標同粗細 */
   line-height: var(--lh-snug);
   color: var(--ink-900);
-  letter-spacing: var(--ls-title);
+  letter-spacing: 0.08em;
 }
 
 .layer-body {
@@ -602,7 +694,7 @@ body.shop-page {
 .buy-inner {
   max-width: 1728px;
   margin: 0 auto;
-  padding: 120px 10.19% 140px;
+  padding: 120px var(--gutter) 140px;
   display: grid;
   grid-template-columns: 660fr 636fr;
   gap: 80px;
@@ -640,19 +732,33 @@ body.shop-page {
 }
 
 .buy-price {
-  margin-top: 56px; /* 標題與下方內容固定 56px */
-  font-size: var(--fs-28);
+  margin-top: 16px; /* 價格往上移，貼近標題 */
+  font-family: "Outfit", var(--font-tc);
+  font-size: var(--fs-40);
+  font-weight: 300;
   line-height: var(--lh-tight);
-  color: var(--ink-600);
+  letter-spacing: 0.02em;
+  color: var(--ink-900);
+  font-variant-numeric: tabular-nums;
+}
+.buy-cur {
+  margin-right: 8px;
+  font-size: 0.5em;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--shop-ink-400); /* NT$ 淺色 */
+  vertical-align: 0.35em;
 }
 
 .buy-desc {
   margin-top: 24px;
   max-width: 600px;
   font-size: var(--fs-14);
-  line-height: var(--lh-body);
+  font-weight: 300; /* 跟新品介紹說明同一套：細體、字距行距拉開、每行平均 */
+  line-height: 1.95;
   color: var(--ink-600);
-  letter-spacing: var(--ls-body);
+  letter-spacing: 0.06em;
+  text-wrap: balance;
 }
 
 .buy-label {
@@ -719,7 +825,7 @@ body.shop-page {
 /* ===== 頁尾 ===== */
 .site-footer {
   height: 220px;
-  padding: 72px 176px 0;
+  padding: 72px var(--gutter) 0;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -764,6 +870,13 @@ body.shop-page {
 }
 
 /* ===== 小螢幕調整 ===== */
+/* 04 規格數字：平板以下大數字固定 52（與不累不累丸頁統一） */
+@media (max-width: 1100px) {
+  .spec-number {
+    font-size: calc(52px * var(--spec-num-k, 1));
+  }
+}
+
 @media (max-width: 1200px) {
   .site-footer {
     padding: 72px 40px 0;
@@ -788,6 +901,9 @@ body.shop-page {
   }
   .layers-inner {
     padding: 64px 16px 24px;
+  }
+  .layers-title {
+    left: 16px;
   }
   /* 五張卡疊在說明區底部同一個位置，一次只顯示一張 */
   .layer-label,
@@ -903,3 +1019,74 @@ body.shop-page {
   letter-spacing: var(--ls-ui);
   white-space: nowrap;
 }
+
+/* ===== 滑到底：回商店／看另一個商品 ===== */
+.back-band{padding:64px var(--gutter);display:flex;align-items:center;justify-content:space-between;gap:24px 40px;flex-wrap:wrap;background:var(--white);border-top:1px solid var(--ink-line,#2b2b2b)}
+.back-band-kicker{font-size:var(--fs-12,12px);letter-spacing:var(--ls-label,.2em);color:var(--ink-600,#5f5f5f)}
+.back-band-title{margin-top:8px;text-wrap:balance;font-size:clamp(var(--fs-20,20px),1.7vw,var(--fs-28,28px));font-weight:500;letter-spacing:var(--ls-title,.04em)}
+.back-band-actions{display:flex;gap:16px;flex-wrap:wrap}
+.back-band .pill-button{width:auto;min-width:200px;gap:10px;text-decoration:none}
+.back-band .pill-button .arr{display:inline-block;transition:transform .25s}
+.back-band .to-store:hover .arr{transform:translateX(-4px)}
+.back-band .to-other:hover .arr{transform:translateX(4px)}
+@media (max-width:640px){.back-band{padding:48px 16px}.back-band-actions,.back-band .pill-button{width:100%}}
+
+
+/* =====================================================================
+   國際主義對齊（2026-12-03，依《FROGet 視覺規範》）
+   白底、1px 黑細線分欄、靠左對齊 64px、8 級字級、主要按鈕黑底萊姆綠字、文字不彈跳
+   ===================================================================== */
+:root { --gutter: 64px; }                 /* 頁面左右邊距（手機 20px） */
+@media (max-width: 768px) { :root { --gutter: 20px; } }
+
+/* 按鈕：主要＝黑底萊姆綠字，滑鼠移入變萊姆綠底黑字；一般＝白底黑框，移入淡綠 */
+.pill-button { font-weight: 400; letter-spacing: 0.1em; }
+.pill-primary, .pill-dark { background: var(--ink-900); color: var(--lime-500); border-color: var(--ink-900); }
+.pill-primary:hover, .pill-dark:hover { background: var(--lime-500); color: var(--ink-900); }
+.pill-secondary:hover { background: var(--lime-100); }
+
+/* 04 產品說明：白底，四欄用 1px 黑線分隔（跟首頁數據區同一套），不用灰底和圓角卡片 */
+.shop-specs { background: var(--white); }
+.spec-row { gap: 0; border-top: 1px solid var(--ink-900); }
+.spec-card { min-height: 0; padding: 24px 24px 8px; border: 0; border-left: 1px solid var(--ink-900); border-radius: 0; background: transparent; }
+.spec-number { font-size: var(--fs-64); font-weight: 400; color: var(--ink-900); -webkit-text-stroke: 0; }
+.spec-unit { font-size: var(--fs-20); }
+.spec-key { background: var(--white); box-shadow: none; border-radius: 0.2em; font-weight: 400; }   /* 鍵帽：平的黑框 */
+.spec-body { width: auto; font-size: var(--fs-14); line-height: 1.7; letter-spacing: 0.04em; text-align: left; line-break: auto; word-break: normal; }
+.shop-specs .spec-card.is-settled:hover,
+.shop-specs:not(.is-anim) .spec-card:hover { transform: none; animation: none; }   /* 文字和版面不彈跳 */
+@media (max-width: 1100px) { .spec-number { font-size: var(--fs-40); } }
+
+/* 區塊小標、頁尾標題：字重 400 */
+.back-band-title { font-weight: 400; font-size: var(--fs-28); }
+@media (max-width: 640px) { .back-band { padding: 48px var(--gutter); } .back-band-title { font-size: var(--fs-20); } }
+
+/* 字級只用 12/14/16/20/28/40/64；內文、標題字重 400；同一套宙黑體（不混 Outfit） */
+.intro-sub { font-weight: 400; }
+.intro-desc { font-size: var(--fs-20); font-weight: 400; line-height: 1.7; }
+@media (max-width: 640px) { .intro-desc { font-size: var(--fs-16); } }
+.layers-title { left: var(--gutter); }                 /* 對齊頁面左邊線 */
+.spec-keys { font-size: var(--fs-28); }
+.buy-visual { background: var(--white); border: 0; border-radius: 0; }   /* 商品圖：不加框，直接放在白底上 */
+.buy-title { font-size: var(--fs-40); font-weight: 400; color: var(--ink-900); }
+@media (max-width: 768px) { .buy-title { font-size: var(--fs-28); } }
+.buy-price { font-family: var(--font-tc); font-weight: 400; display: flex; align-items: flex-start; line-height: 1; }
+.buy-cur { color: var(--ink-900); vertical-align: 0; line-height: 1; margin-top: var(--cur-dy, 0.16em); }   /* NT$ 黑色、跟 999 的頂端對齊 */
+.buy-desc { font-weight: 400; line-height: 1.7; }
+.qty-value { font-weight: 400; }
+
+/* ===== 02 開場（2026-12-03）：左邊 3D 袋子＋右邊直立兩片貼布（整組縮成原本 85%），文字靠下對齊袋子底 ===== */
+.intro-inner { align-items: flex-end; gap: 6%; padding-top: 48px; padding-bottom: 48px; }
+.intro-visual { flex: 0 0 52%; }
+.intro-img { aspect-ratio: 0.9; width: min(100%, calc((100svh - 156px) * 0.9)); box-shadow: none; }   /* 只是定位框，不放圖；矮螢幕時跟著畫面高縮小 */
+.intro-text { flex: 0 0 42%; }
+@media (max-width: 900px) { .intro-inner { align-items: stretch; } .intro-visual, .intro-text { flex: none; } }
+/* 02 開場右欄文字（2026-12-03）：字級 64／28／16 拉開層次；行高照規範（標題 1.1、內文 1.7）；整欄靠下對齊袋子底 */
+.intro-title { margin-top: 24px; font-size: var(--fs-64); line-height: 1.1; letter-spacing: 0.02em; }
+.intro-sub { margin-top: 12px; font-size: var(--fs-28); font-weight: 400; line-height: 1.2; letter-spacing: var(--ls-title); }
+.intro-desc { margin-top: 24px; max-width: 25em; font-size: var(--fs-16); font-weight: 400; line-height: var(--lh-body); letter-spacing: var(--ls-body); }
+.intro-desc p { text-wrap: pretty; }   /* 一行約 22 字，不會把詞拆開、也不會只剩一兩個字掉到下一行 */
+@media (max-width: 640px) { .intro-title { font-size: var(--fs-40); } .intro-sub { font-size: var(--fs-20); } .intro-desc { font-size: var(--fs-16); } }
+.intro-desc .nw { white-space: nowrap; }   /* 「回收、轉換、輸出的資源。」不拆開 */
+.intro-desc p + p { margin-top: 8px; }     /* 兩段之間留一點空隙 */
+.intro-desc { margin-bottom: -0.35em; }   /* 扣掉行高多出來的空白：最後一行字的底邊剛好貼齊袋子底 */

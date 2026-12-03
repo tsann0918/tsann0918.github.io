@@ -3,9 +3,10 @@
 // 00 商店首頁、01 貼布飛入、02 開場、03 運作原理、04 規格數字、05 貼布構造、06 購買
 // 本檔以 ES module 載入（patch.html 用 type="module"），才能匯入 3D 模組
 
-import { createPouchEntrance } from "./pouchEntrance.js";
-import { createLayersFx } from "./layersFx.js";
-import { createScreenPatch } from "./screenPatch.js";
+import { createPouchEntrance } from "./pouchEntrance.js?v=20261203g";
+import { createPouchDisplay } from "./pouchDisplay.js?v=20261203b";
+import { createLayersFx } from "./layersFx.js?v=20261202a";
+import { createScreenPatch } from "./screenPatch.js?v=20261203c";
 
 // 使用者是否開啟「減少動態效果」
 const reduceMotion = window.matchMedia(
@@ -16,7 +17,8 @@ const reduceMotion = window.matchMedia(
 // 1. 01 區塊頂端碰到畫面頂端時，整段動畫自動播放（飛入→撕開→開袋→貼布彈出→Q 彈）
 // 2. 播放期間鎖住捲動，要看完才能往下
 // 3. 貼布 Q 彈完，解除鎖定，頁面以彈性效果自動捲到 02
-// 往回捲到 01 上方（看得到 welcome）時重設，再往下捲會整段重播
+// 4. 01 是頁面開場：一進來（停在頁首）就自動播放
+// 往回捲到頁首時重設，再往下捲會整段重播
 const FLYIN = {
   zoom: 1.6, // 袋子大小倍率（1＝參考檔預設大小）
   rearmRatio: 0.1, // 01 頂端往下離開畫面頂端超過畫面高的 10% 時重設（可重播）
@@ -27,9 +29,9 @@ const FLYIN = {
   safetyMs: 2000, // 保險：動畫總長再多等這麼久仍沒結束就強制解鎖（毫秒）
 };
 
-const flyinSection = document.getElementById("flyin");
+const flyinSection = document.getElementById("flyin");   // 開場已經併進 02（袋子直接飛到商品圖位置），這段不存在時整段 01 都不跑
 let flyinAutoDone = null; // 自動播放結束時呼叫（由下方流程設定）
-const pouch = createPouchEntrance(document.getElementById("flyin-canvas"), {
+const pouch = flyinSection && createPouchEntrance(document.getElementById("flyin-canvas"), {
   zoom: FLYIN.zoom,
   onComplete: () => {
     if (flyinAutoDone) flyinAutoDone();
@@ -38,7 +40,9 @@ const pouch = createPouchEntrance(document.getElementById("flyin-canvas"), {
 
 // 01 區塊頂端在整頁中的位置
 const flyinTop = () =>
-  flyinSection.getBoundingClientRect().top + window.scrollY;
+  flyinSection ? flyinSection.getBoundingClientRect().top + window.scrollY : 0;
+// 導覽列高度（01 緊接在導覽列下面）
+const navHeight = () => document.querySelector(".nav")?.offsetHeight || 0;
 
 // ----- 彈性捲動：捲到指定位置，先衝過頭再回彈 -----
 // 曲線：1 − e^(−a·k)·cos(b·k)，b 決定擺盪圈數，a 由 overshoot 反推
@@ -108,7 +112,7 @@ function unlockScroll() {
   scrollLocked = false;
 }
 
-if (!reduceMotion) {
+if (!reduceMotion && flyinSection) {
   // idle＝等待觸發；playing＝自動播放中（鎖捲動）；done＝播完（已捲到 02 或停在後面）
   let state = "idle";
   let jumpTimer = null;
@@ -122,6 +126,7 @@ if (!reduceMotion) {
     clearTimeout(safetyTimer);
     unlockScroll();
     clearTimeout(jumpTimer);
+    if (window.__releaseTopHold) window.__releaseTopHold(); // 放開「停在頁首」，讓頁面可以自動捲到 02
     jumpTimer = setTimeout(() => {
       const introTop =
         document.getElementById("intro").getBoundingClientRect().top +
@@ -131,11 +136,11 @@ if (!reduceMotion) {
   };
 
   // 開始播放：貼齊 01 頂端、鎖捲動、從頭播
-  function startFlyin() {
+  function startFlyin(lockAt = flyinTop()) {
     state = "playing";
     qSoundPlayed = false;
     cancelBounceScroll();
-    lockScroll(flyinTop());
+    lockScroll(lockAt);
     pouch.seek(0);
     pouch.play();
     // 保險：萬一動畫沒有正常結束，時間到就強制解鎖
@@ -161,18 +166,32 @@ if (!reduceMotion) {
     requestAnimationFrame(watchQBounce);
   }
 
+  // 進頁面自動播放一次：只要停在頁首就播（載入時頁面可能先被捲回上次的位置、再被拉回頂端，所以不能只看載入那一瞬間）
+  let autoStarted = false;
+  let leftFlyin = false; // 播完後是否真的捲離過開場
+
   // 依捲動位置決定觸發或重設
   function checkFlyin() {
     if (state === "playing") return;
+    if (!autoStarted && window.scrollY < 2) {
+      autoStarted = true;
+      state = "idle";
+      startFlyin(window.scrollY);
+      return;
+    }
     const top = flyinSection.getBoundingClientRect().top;
+    if (state === "done" && window.scrollY > window.innerHeight * 0.5) leftFlyin = true; // 真的捲離開場了
     if (state === "idle" && top <= 0 && top > -window.innerHeight) {
       // 01 頂端碰到畫面頂端（往下捲進來）→ 開始播放
       startFlyin();
     } else if (
       state === "done" &&
-      top > window.innerHeight * FLYIN.rearmRatio
+      leftFlyin && // 要先真的捲離開場、再回到頁首才重設（播完到自動下捲之間、自動下捲途中都不算）
+      !bounceRaf &&
+      window.scrollY < 2
     ) {
-      // 往回捲到 01 上方 → 重設成起始畫面，可再重播
+      leftFlyin = false;
+      // 往回捲到頁首 → 重設成起始畫面，再往下捲會重播
       state = "idle";
       clearTimeout(jumpTimer);
       cancelBounceScroll();
@@ -182,14 +201,7 @@ if (!reduceMotion) {
 
   // 模型載入後才開始監聽（避免模型還沒好就鎖住捲動）
   pouch.ready.then(() => {
-    const top = flyinSection.getBoundingClientRect().top;
-    if (top <= -window.innerHeight) {
-      // 重新整理時已經停在 01 下方：直接顯示最後畫面
-      state = "done";
-      pouch.seek(pouch.duration);
-    } else {
-      pouch.seek(0);
-    }
+    pouch.seek(0);   // 一律從開場第一格開始，停在頁首就會自動播（見 checkFlyin）
     checkFlyin();
     window.addEventListener("scroll", checkFlyin, { passive: true });
   });
@@ -199,13 +211,20 @@ if (!reduceMotion) {
 // ===== 02 開場：3D 袋子停在左欄商品圖位置，原地緩慢擺動；右欄文字依序滑入 =====
 // 按住袋子左右拖曳可以 360 度旋轉，放開後帶慣性轉一下，再慢慢轉回正面
 const INTRO = {
-  zoom: 1.8, // 3D 袋子的繪製倍率（要比商品圖大，縮小貼齊時才清晰）
+  pouchSize: 0.75, // 袋子高度：左欄商品框高度的幾倍（整組＝原本的 85%）
+  pouchX: 0.42, // 袋子中心在商品框裡的左右位置（0＝左緣、1＝右緣）；右邊留給直立的兩片貼布
+  offsetX: 0, // 整個圖左右移動（-1~1，正數往右）
+  offsetY: 0, // 整個圖上下移動（-1~1，正數往上）
+  patchScale: 0.82, // 抽出來的三片貼布整體大小（1＝原本大小）
+  fov: 40, // 3D 鏡頭視角（太廣的話袋子停在左邊時會被拉歪）
+  from: [0.35, -1.45], // 飛入起點：畫面下方外面（-1~1）
+  via: [1.15, 0.3], // 飛行曲線的控制點：先往右邊繞上去，再轉進左邊商品圖的位置
   spinPerPx: 0.012, // 拖曳每 1px 轉多少（弧度；約 520px 轉一圈）
   spinFriction: 3, // 放開後慣性減速的快慢（越大停得越快）
   spinReturn: 0.06, // 慣性停下後轉回正面的速度（0~1，每格追上的比例）
-  stagger: 0.08, // 文字依序出現的間隔（秒）
+  stagger: 0.12, // 文字依序出現的間隔（秒）
   triggerRatio: 0.6, // 區塊露出畫面多少比例時文字開始滑入
-  timeoutMs: 8000, // 模型太久沒載入就改顯示靜態圖
+  timeoutMs: 20000, // 模型太久沒載入就改顯示靜態圖（開場現在在第一頁，等久一點）
 };
 
 const introSection = document.getElementById("intro");
@@ -223,38 +242,61 @@ function revealIntroText(animate) {
   });
 }
 
-if (reduceMotion) {
-  // 減少動態：不使用 3D，直接顯示商品圖與文字
-  revealIntroText(false);
-} else {
+{
+  // 不再放平面商品圖當替身：3D 載入前左欄留白；「減少動態」時直接停在最後的畫面
   introSection.classList.add("is-3d");
 
   let placed = false; // 3D 袋子是否已對齊商品圖
-  const pouch2 = createPouchEntrance(introCanvas, { zoom: INTRO.zoom });
+  // 開場併進這一頁：袋子從右下角翻轉飛進來，直接停在左邊商品圖的位置，撕開、抽出貼布，貼布分成兩片停在袋子左右，最後右邊文字滑入
+  const pouch2 = createPouchEntrance(introCanvas, {
+    zoom: 1,
+    fov: INTRO.fov,
+    split: true,
+    splitLand: "right", // 飛出一張貼布，直立在袋子右邊、底邊跟袋子底對齊
+    patchScale: INTRO.patchScale,
+    from: INTRO.from,
+    via: INTRO.via,
+    onComplete: () => {
+      pouch2.setSway(true);
+      revealIntroText(true);
+    },
+  });
 
-  // 計算讓袋子對齊商品圖的位移與縮放，套用在 3D 畫布上
+  // 袋子停的位置和大小：用 3D 鏡頭直接對到商品圖（畫布鋪滿整個區塊，飛入時才看得到從畫面角落飛進來）
   function placeAtImage() {
-    const pouchRect = pouch2.getScreenRect({ upright: 1, sway: false }); // 轉正後的袋子外框
-    if (!pouchRect) return;
-    const box = introSection.getBoundingClientRect(); // 畫布未變形時與區塊同位置
+    const box = introSection.getBoundingClientRect();
     const img = introImg.getBoundingClientRect();
-    const scale = img.height / pouchRect.height;
-    const cx = pouchRect.x + pouchRect.width / 2;
-    const cy = pouchRect.y + pouchRect.height / 2;
-    const tx = img.left - box.left + img.width / 2 - cx;
-    const ty = img.top - box.top + img.height / 2 - cy;
-    introCanvas.style.transformOrigin = `${cx}px ${cy}px`;
-    introCanvas.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+    const goalH = img.height * INTRO.pouchSize; // 袋子在畫面上的高度
+    const goalX = img.left + img.width * INTRO.pouchX; // 袋子中心
+    const goalY = img.bottom - goalH / 2; // 袋子底邊貼齊商品框底邊（文字也靠下對齊這條線）
+    const tx = ((goalX - box.left) / box.width) * 2 - 1;
+    const ty = -(((goalY - box.top) / box.height) * 2 - 1);
+    let zoom = 1, to = [tx, ty];
+    pouch2.setZoom(zoom);
+    pouch2.setPath({ to });
+    for (let i = 0; i < 3; i++) {
+      // 量轉正後、貼布還在袋子裡的外框，修正大小和位置（量三次就很準）
+      const r = pouch2.getScreenRect({ upright: 1, sway: false, at: pouch2.timeline.flyEnd, precise: true });
+      if (!r || !r.height) return;
+      zoom *= goalH / r.height;
+      pouch2.setZoom(zoom);
+      const r2 = pouch2.getScreenRect({ upright: 1, sway: false, at: pouch2.timeline.flyEnd, precise: true });
+      const ex = (goalX - box.left - (r2.x + r2.width / 2)) / box.width * 2;
+      const ey = -(goalY - box.top - (r2.y + r2.height / 2)) / box.height * 2;
+      to = [to[0] + ex, to[1] + ey];
+      pouch2.setPath({ to });
+    }
+    pouch2.setPath({ to: [to[0] + INTRO.offsetX, to[1] + INTRO.offsetY] }); // 整個圖再微調位置
   }
 
-  // 載入失敗或太慢：改顯示靜態商品圖
+  // 載入失敗或太慢：不放假圖，只把文字顯示出來
   function fallbackToStatic() {
     introSection.classList.remove("is-3d", "is-ready");
     revealIntroText(false);
     pouch2.dispose();
   }
 
-  // 模型載入後：袋子停在飛入結束的姿勢並轉正，貼齊商品圖，開始緩慢擺動
+  // 模型載入後：對齊商品圖，從頭播整段開場
   Promise.race([
     pouch2.ready.then(() => true),
     wait(INTRO.timeoutMs).then(() => false),
@@ -263,14 +305,50 @@ if (reduceMotion) {
       fallbackToStatic();
       return;
     }
-    pouch2.seek(pouch2.timeline.flyEnd); // 不播飛入，直接用最後姿勢
-    pouch2.setUpright(1);
     placeAtImage();
     placed = true;
-    pouch2.setSway(true);
+    if (reduceMotion) {
+      // 減少動態：直接停在最後的畫面（袋子＋兩片直立貼布），文字直接顯示
+      pouch2.seek(pouch2.timeline.total);
+      introSection.classList.add("is-ready");
+      revealIntroText(false);
+      return;
+    }
+    pouch2.seek(0);
     introSection.classList.add("is-ready"); // 顯示 3D 畫布
+    playIntro();
     enableIntroSpin();
+    // 從別段（或別頁按上一頁）回到這一段：整段開場重播
+    let leftIntro = false;
+    new IntersectionObserver(
+      ([en]) => {
+        // 看到這一段的比例（這段比畫面高時，以畫面高為準）
+        const seen = en.intersectionRect.height / Math.min(en.boundingClientRect.height, window.innerHeight);
+        if (seen < 0.15) leftIntro = true; // 真的離開這一段了
+        else if (leftIntro && seen > 0.6) {
+          leftIntro = false;
+          playIntro();
+        }
+      },
+      { threshold: Array.from({ length: 21 }, (_, i) => i / 20) },
+    ).observe(introSection);
+    window.addEventListener("pageshow", (e) => { if (e.persisted) playIntro(); });
   });
+
+  // 從頭播開場：文字先收起來，袋子從頭飛進來
+  let soundTimer = 0;
+  function playIntro() {
+    introReveals.forEach((el) => {
+      el.style.transitionDelay = "0s";
+      el.classList.remove("is-revealed");
+    });
+    pouch2.setSway(false);
+    pouch2.setTilt(0, 0);
+    pouch2.seek(0);
+    pouch2.play();
+    clearTimeout(soundTimer);
+    soundTimer = setTimeout(() => window.playFrogSound?.(), (pouch2.timeline.patchEnd / 1.6) * 1000); // 貼布抽出來的瞬間：青蛙音效
+  }
 
   // ----- 拖曳旋轉：在商品圖範圍按住左右拖，袋子跟著轉（可轉 360 度）-----
   const introVisual = introImg.parentElement; // 商品圖外框（3D 畫布不接收滑鼠，改由這裡接）
@@ -346,21 +424,7 @@ if (reduceMotion) {
     }
   }
 
-  // 區塊露出足夠比例時，右欄文字依序滑入（只播一次）
-  const introObserver = new IntersectionObserver(
-    (entries) => {
-      const entry = entries[0];
-      const seen = entry.intersectionRect.height;
-      const need =
-        Math.min(entry.boundingClientRect.height, window.innerHeight) *
-        INTRO.triggerRatio;
-      if (seen < need) return;
-      introObserver.disconnect();
-      revealIntroText(true);
-    },
-    { threshold: [0, 0.2, 0.4, 0.6, 0.8, 1] },
-  );
-  introObserver.observe(introSection);
+  // 右欄文字：等開場播完（貼布分好兩片）才滑入，見上面的 onComplete
 
   // 視窗大小改變：袋子重新對齊商品圖
   // 延後兩格，等 3D 模組先依新尺寸更新鏡頭再量測
@@ -570,7 +634,7 @@ if (reduceMotion) {
   checkLayersTrigger(); // 重新整理時若已經捲到這裡，直接觸發
 }
 
-// ===== 06 購買：3D 袋子跟著滑鼠小幅傾斜；數量加減；加入購物車／願望清單 =====
+// ===== 06 購買：3D 袋子 360 度自轉（滑鼠可帶動）；數量加減；加入購物車／願望清單 =====
 const BUY = {
   zoom: 1.6, // 袋子在商品框中的大小倍率
   tiltX: 0.35, // 滑鼠左右移動時最大傾斜（弧度）
@@ -581,51 +645,12 @@ const BUY = {
   addedMs: 1500, // 「已加入 ✓」顯示多久
 };
 
-// ----- 3D 袋子：停在飛入結束的姿勢並轉正，放在商品框正中央 -----
+// ----- 3D 商品：袋子＋旁邊擺三片果凍貼布（跟主視覺網站同一套；不自轉，只跟著滑鼠微微傾斜、高光跟著走） -----
 const buyVisual = document.getElementById("buy-visual");
-const buyPouch = createPouchEntrance(document.getElementById("buy-canvas"), {
-  zoom: BUY.zoom,
-});
-buyPouch.ready.then(() => {
-  buyPouch.seek(buyPouch.timeline.flyEnd);
-  buyPouch.setUpright(1);
-});
-
-if (!reduceMotion) {
-  let tiltTarget = { x: 0, y: 0 }; // 目標傾斜
-  let tiltNow = { x: 0, y: 0 }; // 目前傾斜（平滑後）
-  let tiltRunning = false;
-
-  // 滑鼠在商品框上的位置（-1~1）決定傾斜方向
-  buyVisual.addEventListener("pointermove", (ev) => {
-    const rect = buyVisual.getBoundingClientRect();
-    const nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = ((ev.clientY - rect.top) / rect.height) * 2 - 1;
-    tiltTarget = { x: nx * BUY.tiltX, y: ny * BUY.tiltY };
-    startTilt();
-  });
-  // 滑鼠離開：回到正面
-  buyVisual.addEventListener("pointerleave", () => {
-    tiltTarget = { x: 0, y: 0 };
-    startTilt();
-  });
-
-  // 每一格讓傾斜慢慢追上目標，追到後停止
-  function startTilt() {
-    if (tiltRunning) return;
-    tiltRunning = true;
-    requestAnimationFrame(stepTilt);
-  }
-  function stepTilt() {
-    tiltNow.x += (tiltTarget.x - tiltNow.x) * BUY.smooth;
-    tiltNow.y += (tiltTarget.y - tiltNow.y) * BUY.smooth;
-    buyPouch.setTilt(tiltNow.x, tiltNow.y);
-    const done =
-      Math.abs(tiltTarget.x - tiltNow.x) < 0.001 &&
-      Math.abs(tiltTarget.y - tiltNow.y) < 0.001;
-    if (done) tiltRunning = false;
-    else requestAnimationFrame(stepTilt);
-  }
+try {
+  createPouchDisplay(document.getElementById("buy-canvas"), { layout: "buy" });
+} catch (err) {
+  console.warn("購買區 3D 載入失敗", err);
 }
 
 // ----- 數量加減（1~99）-----
@@ -649,15 +674,42 @@ qtyPlus.addEventListener("click", () => {
 });
 renderQty();
 
-// ----- 加入購物車：導覽列數量加上目前數量，按鈕短暫顯示「已加入 ✓」（重新整理後歸零）-----
+// ----- 加入購物車：商品存進瀏覽器（和不累不累丸頁、購物車頁 cart.html 共用同一份），
+//       導覽列數量更新，按鈕短暫顯示「已加入 ✓」 -----
 const addCartBtn = document.getElementById("add-cart");
 const cartCount = document.getElementById("cart-count");
-let cartTotal = Number(cartCount.textContent) || 0;
+const CART_KEY = "froget-cart";
+const PATCH_ITEM = { product: "patch", name: "青蛙貼布", spec: "一盒 10 片", price: 999 };
+const readCart = () => {
+  try {
+    return JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+  } catch (e) {
+    return [];
+  }
+};
+const writeCart = (c) => {
+  try {
+    localStorage.setItem(CART_KEY, JSON.stringify(c));
+  } catch (e) {}
+};
+const syncCartCount = () => {
+  cartCount.textContent = readCart().reduce((a, it) => a + it.qty, 0);
+};
+syncCartCount();
+window.addEventListener("pageshow", syncCartCount); // 從購物車頁按上一頁回來時更新
+window.addEventListener("storage", (ev) => {
+  if (ev.key === CART_KEY) syncCartCount();
+});
 let addedTimer = null;
 
 addCartBtn.addEventListener("click", () => {
-  cartTotal += qty;
-  cartCount.textContent = cartTotal;
+  const cart = readCart();
+  const id = "patch|" + PATCH_ITEM.spec;
+  const hit = cart.find((it) => it.id === id);
+  if (hit) hit.qty = Math.min(99, hit.qty + qty);
+  else cart.push({ id, ...PATCH_ITEM, qty });
+  writeCart(cart);
+  syncCartCount();
   addCartBtn.textContent = "已加入 ✓";
   clearTimeout(addedTimer);
   addedTimer = setTimeout(() => {
@@ -674,17 +726,17 @@ addWishBtn.addEventListener("click", () => {
 });
 
 // ===== 貼布盒：右下角的貼布可以拖出來貼在畫面任何地方（screenPatch.js，霓虹光環版） =====
-// 捲到 03「貼上去，疼痛就不是你的了」時貼布盒才彈出，之後一直留著
+// 捲到 04「產品說明」時貼布盒才彈出，之後一直留著（原本的 03 區塊已刪除）
 // 貼上時（Q 彈＋霓虹光環）同時播青蛙音效
 const SCREEN_PATCH = {
-  showRatio: 0.6, // 03 區塊頂端進到畫面高度 60% 的位置時，貼布盒出現
+  showRatio: 0.6, // 04 區塊頂端進到畫面高度 60% 的位置時，貼布盒出現
 };
 
 const screenPatch = createScreenPatch({ trayVisible: false });
 screenPatch.onStick(() => window.playFrogSound?.());
 screenPatch.onTrayBounce(() => window.playFrogSound?.()); // 召回的貼布回到袋子、袋子彈一下時也播
 
-const howSection = document.getElementById("how");
+const howSection = document.getElementById("specs");
 function checkTrayShow() {
   if (
     howSection.getBoundingClientRect().top >
@@ -694,5 +746,8 @@ function checkTrayShow() {
   screenPatch.setTrayVisible(true);
   window.removeEventListener("scroll", checkTrayShow); // 出現後就不再收起來
 }
-window.addEventListener("scroll", checkTrayShow, { passive: true });
-checkTrayShow(); // 重新整理時若已經捲過 03，直接顯示
+// 載入後前 3 秒頁面可能被瀏覽器捲回上次位置再拉回頂端，等穩定後才開始判斷
+setTimeout(() => {
+  window.addEventListener("scroll", checkTrayShow, { passive: true });
+  checkTrayShow();
+}, 3200);

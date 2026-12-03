@@ -4,14 +4,14 @@
    - a 原子＝小青蛙泡泡包著青蛙貼布夾鏈袋（js/storePouch.js）
    - b 原子＝小青蛙泡泡包著不累不累丸膠囊（js/storeCapsule.js，外殼完整＋少量糖果）
    - 各 8 顆：8 → 4 → 2 → 1 兩兩融合（漸進加速），最後商品原子變大撐破細胞壁
-   - 結尾：兩個商品入口淡入；點青蛙泡泡會彈一下
+   - 結尾：兩個商品入口淡入；點青蛙泡泡會彈一下，接著進到那個商品頁
    時間軸（秒）寫在 SHOTS；外觀參數寫在 P；畫面大小寫在 VW；都可以直接改
    用法：
      import { createStoreHero } from './storeHero.js';
      createStoreHero({ canvas, labels: { a: 貼布入口元素, b: 藥丸入口元素 }, textureUrl: 'img/store-pouch-texture.jpg' });
    ========================================================= */
 import * as THREE from 'three';
-import { createFrogHeadGlass, FROG_HEAD_PARAMS } from './frogHeadGlass.js';
+import { createFrogHeadGlass, FROG_HEAD_PARAMS } from './frogHeadGlassStore.js';
 import { createCapsuleKit } from './storeCapsule.js';
 import { createPouchKit } from './storePouch.js';
 
@@ -59,6 +59,13 @@ export function createStoreHero(opts) {
   ];
   const T = Object.fromEntries(SHOTS.map(([n, , a, b]) => [n, [a, b]]));
   T['04'] = T['03'];                 // 拉長和縮腰同一段時間一起發生
+  // 音效時間點（分鏡秒數）：名稱對應 storeSfx.js 裡的音效
+  const mid = ([a, b]) => (a + b) / 2;
+  const CUES = [
+    ['appear', 0.02], ['line', T['02'][0]], ['stretch', T['03'][0]], ['split', T['05'][0]],
+    ['merge1', mid(T['07'])], ['merge2', mid(T['08'])], ['merge3', mid(T['09'])],
+    ['labels', T['10'][0]], ['burst', T['11'][0] + 0.8],
+  ];
   const END = 11.1;                  // 分鏡秒數（實際播放會快 SPEED 倍）
   const SPEED = 2;                   // 整體播放速度：2 倍快（實際約 5.8 秒）
 
@@ -92,8 +99,16 @@ export function createStoreHero(opts) {
   const pouchKit = createPouchKit(THREE, opts.textureUrl || 'img/store-pouch-texture.jpg');
 
   // 青蛙玻璃：建一次，其他用 clone（共用幾何和材質，比較省）
-  function makeFrog(width, order) {
-    const f = createFrogHeadGlass(THREE, Object.assign({}, P.glass, { width, renderOrder: order, segments: order < 5 ? [144, 100] : [72, 50] }));
+  // 背景大字（css 的 .store-hero::before）也放一份進 3D：大細胞會把它折射，看起來像隔著泡泡看字
+  const REFR = {
+    tex: { value: new THREE.TextureLoader().load(opts.bgTextUrl || 'img/store-hero-bg-products.png') },
+    rect: { value: new THREE.Vector4(0, 0, 1, 1) },   // 字在畫面上的位置（0～1，左下為原點）
+    res: { value: new THREE.Vector2(1, 1) },          // 畫布實際像素
+    k: { value: 0.012 },                              // 折射強度（越大扭越多）
+    op: { value: 1 },
+  };
+  function makeFrog(width, order, refract) {
+    const f = createFrogHeadGlass(THREE, Object.assign({}, P.glass, { width, renderOrder: order, segments: order < 5 ? [144, 100] : [72, 50] }, refract ? { refract: REFR } : {}));
     return f;
   }
   // 大細胞：後半顆先畫、前層最後畫，原子夾在中間
@@ -107,9 +122,9 @@ export function createStoreHero(opts) {
   }
 
   // 主細胞（會拉長、縮腰）
-  const main = makeFrog(P.cellWidth, 1); setCellOrder(main); scene.add(main.group);
+  const main = makeFrog(P.cellWidth, 1, true); setCellOrder(main); scene.add(main.group);
   // 分裂後的兩顆
-  const cellL = makeFrog(P.cellAfter, 1); setCellOrder(cellL); scene.add(cellL.group);
+  const cellL = makeFrog(P.cellAfter, 1, true); setCellOrder(cellL); scene.add(cellL.group);
   const cellR = { group: cellL.group.clone() }; scene.add(cellR.group);
 
   // 主細胞變形用：記住原本的頂點
@@ -149,7 +164,7 @@ export function createStoreHero(opts) {
   }
 
   // 小泡泡（原子）：玻璃前層畫在內容物後面
-  const atomProto = makeFrog(1, 10);
+  const atomProto = makeFrog(1, 10, true);   // 小泡泡也折射：撐破後留下的商品泡泡一直都有透過泡泡看字的感覺
   // 膠囊裡的「04 靈感濃縮核」：萊姆綠液態玻璃青蛙頭（跟不累不累丸頁同一顆：寬 0.6×0.75，待在下殼中央）
   // 用 frogHeadGlass 的預設參數＝原本的螢光綠玻璃；畫順序排在下殼玻璃前面，才是隔著玻璃看到牠
   const coreProto = createFrogHeadGlass(THREE, { width: 0.45, renderOrder: 21, sway: 0, segments: [72, 50] });
@@ -287,7 +302,7 @@ export function createStoreHero(opts) {
       // 撐破前：被裡面的原子頂到微微變大、抖動
       const press = seg(t, [T['11'][0], tBurst]);
       const swell = 1 + 0.1 * eIn(press) + 0.015 * Math.sin(now * 40) * press;
-      g.position.set(cx, cy + 0.04 * Math.sin(now * 1.2 + (k === 'a' ? 0 : 1.6)), 0);
+      g.position.set(cx, cy + 0.09 * Math.sin(now * 1.2 + (k === 'a' ? 0 : 1.6)), 0);
       g.scale.set(swell * (1 - v * 0.55), swell * (1 + v), swell * (1 - v * 0.55));
       // 結尾：轉頭看滑鼠
       const look = seg(t, T['10']);
@@ -364,6 +379,7 @@ export function createStoreHero(opts) {
             if (t > tBurst) {
               // 撐破後只剩商品泡泡：點一下就上下壓扁再彈回來（果凍感）
               const cb = L === 3 ? bounce(now - clickBounce[k], CLICK_AMP) : 0;
+              if (L === 3) m.position.y += 0.09 * Math.sin(now * 1.2 + (k === 'a' ? 0 : 1.6));   // 商品泡泡上下飄
               m.scale.set(s * (1 - cb * 0.55), s * (1 + cb), s * (1 - cb * 0.55));
             } else m.scale.set(s * csx, s * csy, s * csx);
             m.visible = true;
@@ -372,7 +388,7 @@ export function createStoreHero(opts) {
       }
       // 小泡泡裡的貼布／膠囊慢慢轉
       // 每顆輕輕自轉（整顆泡泡微微擺頭＋裡面的貼布／膠囊慢慢轉）；分裂後幅度小一點
-      const famp = P.float * (split ? 0.35 : lerp(1, 0.35, eIO(seg(t, T['02']))));
+      const famp = P.float * (split ? 0.8 : lerp(1, 0.8, eIO(seg(t, T['02']))));   // 擺動幅度（分裂後原本 0.35，加大）
       lv.forEach((arr) => arr.forEach((m) => {
         if (!m.visible) return;
         const sp = m.userData.spin, c = m.userData.content;
@@ -411,19 +427,22 @@ export function createStoreHero(opts) {
     const lab = eOut(seg(t, [T['10'][0], T['10'][0] + 0.7]));
     ['a', 'b'].forEach((k) => {
       const el = labels[k];
-      el.style.opacity = lab;
+      // 淡入和往上浮交給子元素（--lab、--laby）：入口本身不能有 opacity／transform，
+      // 不然商品名稱的「反白」（mix-blend-mode）只會跟入口自己混色，碰不到背景大字
+      el.style.setProperty('--lab', lab);
+      el.style.setProperty('--laby', `${lerp(16, 0, lab)}px`);
       el.style.pointerEvents = lab > 0.9 ? 'auto' : 'none';
       const [cx] = cellCenter(k, t);
       const v = new THREE.Vector3(cx, -P.cellAfter * 0.5, 0).project(camera);
-      el.style.left = `${(v.x + 1) / 2 * 100}%`;
-      el.style.top = `${(1 - v.y) / 2 * 100}%`;
-      el.style.transform = `translate(-50%, ${lerp(16, 0, lab)}px)`;
+      el.style.left = `calc(${(v.x + 1) / 2 * 100}% - ${el.offsetWidth / 2}px)`;   // 左右：跟著泡泡（置中在泡泡正下方）
+      el.style.top = `${labelTop}px`;                                              // 上下：固定在大字下面
     });
 
     prevT = t;
   }
 
   // ---------- 畫面大小 ----------
+  var labelTop = 0;   // 商品入口的上緣（畫布裡的 px）：大字下面
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
@@ -438,8 +457,27 @@ export function createStoreHero(opts) {
     camera.position.z = Math.max(zW, zH);
     camera.updateProjectionMatrix();
     capKit.syncOutlines(renderer);
+    // 背景大字的位置：照 css 的 --bgt-* 數值算（跟 .store-hero::before 同一套）
+    const host = canvas.parentElement, cs = getComputedStyle(host), num = (k, d) => parseFloat(cs.getPropertyValue(k)) || d;
+    // 大字＋下面的商品入口當成一組：在「左右扣 gutter、上下扣 pad-y」的框裡，
+    // 大字等比縮放到「大字＋間距＋入口」放得下，整組上下置中、大字左右置中；入口放在大字下面 --lbl-gap
+    const g = num('--bgt-gutter', 64), py = num('--bgt-pad-y', 40), ratio = num('--bgt-ratio', 0.32);
+    const gap = num('--lbl-gap', 24);
+    const lh = Math.max(92, labels.a ? labels.a.offsetHeight : 0, labels.b ? labels.b.offsetHeight : 0);   // 入口（名稱＋按鈕）的高度
+    const bw = Math.max(1, w - 2 * g), bh = Math.max(1, h - 2 * py);
+    const tw = Math.max(1, Math.min(bw, (bh - gap - lh) / ratio)), th = tw * ratio;
+    const left = (w - tw) / 2, top = py + (bh - (th + gap + lh)) / 2;
+    labelTop = top + th + gap;
+    host.style.setProperty('--bg-l', left + 'px');
+    host.style.setProperty('--bg-t', top + 'px');
+    host.style.setProperty('--bg-w', tw + 'px');
+    host.style.setProperty('--bg-h', th + 'px');
+    REFR.rect.value.set(left / w, 1 - (top + th) / h, tw / w, th / h);
+    REFR.op.value = num('--bgt-op', 1);
+    renderer.getDrawingBufferSize(REFR.res.value);
   }
   const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
+  window.__storeHeroBg = { refresh: resize, refr: REFR };   // 給調整表（store.html#tune）用：改了背景大字的數值後重新對位置、調折射強度
 
   // ---------- 互動：滑鼠看、移到球上 Q 彈 ----------
   // 滑鼠／手指在哪一顆青蛙泡泡上（用畫布的位置算，放進網站裡也準）
@@ -462,7 +500,7 @@ export function createStoreHero(opts) {
     hoverSide = sideAt(e.clientX, e.clientY);
     canvas.style.cursor = hoverSide ? 'pointer' : '';
   });
-  // 點青蛙泡泡：彈一下（商品連結在下面的「看商品 →」按鈕）
+  // 點青蛙泡泡：彈一下，然後由 store.js 帶到那個商品頁（左＝貼布、右＝藥丸）
   canvas.addEventListener('pointerdown', (e) => {
     const k = sideAt(e.clientX, e.clientY);
     if (k) { clickBounce[k] = performance.now() / 1000; if (opts.onBubble) opts.onBubble(k); }
@@ -470,17 +508,22 @@ export function createStoreHero(opts) {
 
   // ---------- 動畫迴圈（畫面外就停）----------
   // 第一次出現在畫面上才開始播（只播一次）；減少動態時直接停在結尾
-  let visible = false, started = false;
+  // 貼布的貼圖載好才開始播（最多等 4 秒），網路慢的人才不會看到黑色或空白的貼布
+  let visible = false, started = false, texReady = false;
+  const tryStart = () => { if (visible && texReady && !started) { started = true; playing = !reduceMotion; lastNow = performance.now(); } };
+  Promise.race([pouchKit.ready, new Promise((res) => setTimeout(res, 4000))]).then(() => { texReady = true; tryStart(); });
   new IntersectionObserver(([en]) => {
-    visible = en.isIntersecting;
-    if (visible && !started) { started = true; playing = !reduceMotion; lastNow = performance.now(); }
+    visible = en.isIntersecting; tryStart();
   }, { threshold: 0.3 }).observe(canvas);
   if (reduceMotion) t = END;
   function frame() {
     requestAnimationFrame(frame);
     const nowMs = performance.now(), dt = Math.min((nowMs - lastNow) / 1000, 1 / 20); lastNow = nowMs;
     if (!visible) return;
+    const tBefore = t;
     if (playing) { t = Math.min(END, t + dt * speed * SPEED); if (t >= END) playing = false; }
+    // 音效時間點：這一格剛好跨過哪個分鏡點，就通知外面播對應的聲音
+    if (opts.onCue && t > tBefore) CUES.forEach(([name, at]) => { if (tBefore < at && at <= t) opts.onCue(name); });
     const now = nowMs / 1000;
     capKit.update(now);
     [main, cellL, atomProto].forEach((f) => f.update(now));                       // 旋光隨時間轉（sway 是 0，不會擺頭）
