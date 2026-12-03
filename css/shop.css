@@ -1090,3 +1090,19 @@ body.shop-page {
 .intro-desc .nw { white-space: nowrap; }   /* 「回收、轉換、輸出的資源。」不拆開 */
 .intro-desc p + p { margin-top: 8px; }     /* 兩段之間留一點空隙 */
 .intro-desc { margin-bottom: -0.35em; }   /* 扣掉行高多出來的空白：最後一行字的底邊剛好貼齊袋子底 */
+
+/* 02 開場（2026-12-03 二改）：文字和商品當一組在畫面（導覽列以下）正中間；
+   兩欄頂對頂、底對底：NEW 標籤貼齊商品頂（袋口抽出的貼布頂），說明最後一行貼齊袋子底 */
+.shop-intro { min-height: calc(100vh - 60px); min-height: calc(100svh - 60px); }
+.intro-inner { align-items: stretch; }
+.intro-text { display: flex; flex-direction: column; align-items: flex-start; }
+.intro-text .intro-desc { margin-top: auto; padding-top: 24px; }
+/* 02 開場：右欄文字往右移一點（約 60px／1288 寬）：縮小右邊留白、加大兩欄間距 */
+.intro-inner { padding-right: 8.5%; gap: 9%; }
+@media (max-width: 900px) { .intro-inner { padding: 80px 24px; gap: 48px; } }   /* 手機：維持原本直排的留白 */
+/* 02 開場：說明那一段往上挪 24px（一樣以袋子底為基準：最後一行底邊＝袋子底往上 24px，螢幕大小改變時跟著袋子走） */
+.intro-text .intro-desc { margin-bottom: calc(24px - 0.35em); }
+@media (max-width: 900px) { .intro-text .intro-desc { margin-bottom: 0; } }
+/* 02 開場：NEW 標籤的上緣對齊夾鏈袋袋口（--pouch-mouth 由 shop.js 量好；換螢幕大小會重新量） */
+.intro-text { padding-top: var(--pouch-mouth, 0px); }
+@media (max-width: 900px) { .intro-text { padding-top: 0; } }

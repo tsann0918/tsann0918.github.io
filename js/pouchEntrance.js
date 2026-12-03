@@ -322,7 +322,7 @@ export function createPouchEntrance(container, options = {}) {
       g.updateMatrixWorld(true);
       const pb = new THREE.Box3().setFromObject(g.getObjectByName("Pouch_Body"));
       const pMin = p1.parent.worldToLocal(pb.min.clone()), pMax = p1.parent.worldToLocal(pb.max.clone());
-      pouchEdge = { right: Math.max(pMin.x, pMax.x), bottom: Math.min(pMin.y, pMax.y) };
+      pouchEdge = { right: Math.max(pMin.x, pMax.x), bottom: Math.min(pMin.y, pMax.y), top: Math.max(pMin.y, pMax.y), front: Math.max(pMin.z, pMax.z) };
       if (P.split) {
         // 左右兩片：再做兩片一樣的四層貼布（不用 clone，四層貼布裡有自訂物件，clone 會出錯）；中間那片留在袋口
         // 左右兩片用細網格版（gridSlabs），才能被彎曲：頂點在畫面上算彎度，貼布飛出來時線條是軟軟的曲線
@@ -601,6 +601,34 @@ export function createPouchEntrance(container, options = {}) {
 
   // 袋子在容器內的外框（像素：x, y, width, height）
   // pose 可暫時指定姿勢量測，例如 { upright: 1, sway: false }，量完會還原
+  // 袋口（撕開後的上緣，袋子正面中間）在畫面上的 y（畫布 px）：給文字對齊袋口用
+  function getMouthY(pose = {}) {
+    if (!ready || !pouchEdge || !patch) return null;
+    const saved = { ...extra };
+    const { at, ...poseExtra } = pose;
+    Object.assign(extra, poseExtra);
+    apply(at ?? t);
+    gltfScene.updateMatrixWorld(true);
+    camera.updateMatrixWorld();
+    // 量袋身網格實際畫在畫面上的最上緣（袋子鼓起和透視都算進去）
+    const body = gltfScene.getObjectByName("Pouch_Body");
+    const v = new THREE.Vector3();
+    let top = Infinity;
+    body.traverse((o) => {
+      if (!o.isMesh) return;
+      const pos = o.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 6000));
+      for (let i = 0; i < pos.count; i += step) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).project(camera);
+        const py = ((1 - v.y) / 2) * height;
+        if (py < top) top = py;
+      }
+    });
+    Object.assign(extra, saved);
+    apply(t);
+    needsRender = true;
+    return isFinite(top) ? top : null;
+  }
+
   function getScreenRect(pose = {}) {
     if (!ready) return null;
     const saved = { ...extra };
@@ -736,6 +764,7 @@ export function createPouchEntrance(container, options = {}) {
     setTilt,
     setZoom,
     getScreenRect,
+    getMouthY,
     dispose,
     ready: readyPromise, // 模型載入完成的 Promise
     timeline: { ...T }, // 各段時間點（故事時間，秒）

@@ -19,11 +19,11 @@ export const POSTER_PARAMS = {
 //       back＝袋子翻到背面；depth＝前後（越大越前面、滑鼠傾斜越多）；lean＝往後躺的角度
 const LAYOUTS = {
   // 商店購買區：直式商品框，袋子在左、三片貼布錯開疊在右邊
-  buy: [
-    { type: 'pouch', x: 0.3, y: 0.5, h: 0.68, rz: -6, depth: 0.4 },
-    { type: 'patch', x: 0.6, y: 0.43, h: 0.38, rz: -14, depth: 0.55 },
-    { type: 'patch', x: 0.67, y: 0.52, h: 0.38, rz: 2, depth: 0.7 },
-    { type: 'patch', x: 0.74, y: 0.61, h: 0.38, rz: 16, depth: 0.85 },
+  buy: [   // 照草圖（整組往上移 0.06）：袋子往右斜放，三片貼布由左上往右下錯開疊在袋子右半邊
+    { type: 'pouch', x: 0.34, y: 0.37, h: 0.62, rz: -13, depth: 0.3 },
+    { type: 'patch', x: 0.57, y: 0.42, h: 0.39, rz: -7.5, depth: 0.5 },
+    { type: 'patch', x: 0.64, y: 0.50, h: 0.39, rz: 5, depth: 0.65 },
+    { type: 'patch', x: 0.76, y: 0.66, h: 0.39, rz: 9, depth: 0.8 },
   ],
   // 1：照原本的構圖（兩袋＋三片貼布，全部斜放在桌上）
   1: [

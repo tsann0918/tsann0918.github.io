@@ -3,8 +3,8 @@
 // 00 商店首頁、01 貼布飛入、02 開場、03 運作原理、04 規格數字、05 貼布構造、06 購買
 // 本檔以 ES module 載入（patch.html 用 type="module"），才能匯入 3D 模組
 
-import { createPouchEntrance } from "./pouchEntrance.js?v=20261203g";
-import { createPouchDisplay } from "./pouchDisplay.js?v=20261203b";
+import { createPouchEntrance } from "./pouchEntrance.js?v=20261203n";
+import { createPouchDisplay } from "./pouchDisplay.js?v=20261203k";
 import { createLayersFx } from "./layersFx.js?v=20261202a";
 import { createScreenPatch } from "./screenPatch.js?v=20261203h";
 
@@ -211,7 +211,7 @@ if (!reduceMotion && flyinSection) {
 // ===== 02 開場：3D 袋子停在左欄商品圖位置，原地緩慢擺動；右欄文字依序滑入 =====
 // 按住袋子左右拖曳可以 360 度旋轉，放開後帶慣性轉一下，再慢慢轉回正面
 const INTRO = {
-  pouchSize: 0.75, // 袋子高度：左欄商品框高度的幾倍（整組＝原本的 85%）
+  pouchSize: 0.83, // 袋子高度：左欄商品框高度的幾倍（袋口抽出的貼布也要放進框裡，框頂＝貼布頂）
   pouchX: 0.42, // 袋子中心在商品框裡的左右位置（0＝左緣、1＝右緣）；右邊留給直立的兩片貼布
   offsetX: 0, // 整個圖左右移動（-1~1，正數往右）
   offsetY: 0, // 整個圖上下移動（-1~1，正數往上）
@@ -287,6 +287,9 @@ function revealIntroText(animate) {
       pouch2.setPath({ to });
     }
     pouch2.setPath({ to: [to[0] + INTRO.offsetX, to[1] + INTRO.offsetY] }); // 整個圖再微調位置
+    // 右欄「NEW／標題／副標」的上緣對齊夾鏈袋袋口（量最後停住的畫面）
+    const my = pouch2.getMouthY({ upright: 1, sway: false, at: pouch2.timeline.total });
+    if (my != null) introSection.style.setProperty("--pouch-mouth", Math.max(0, box.top + my - img.top) + "px");
   }
 
   // 載入失敗或太慢：不放假圖，只把文字顯示出來
